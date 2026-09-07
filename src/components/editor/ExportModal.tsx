@@ -74,21 +74,21 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/40 p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-6"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm overflow-hidden rounded-lg bg-white shadow-xl"
+        className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl shadow-violet-900/10"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
-          <h2 className="text-sm font-semibold text-zinc-900">Export design</h2>
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+          <h2 className="text-sm font-semibold text-slate-900">Export design</h2>
           <button
             type="button"
             onClick={onClose}
             title="Close"
             aria-label="Close"
-            className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-700"
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-4 w-4" />
           </button>
@@ -98,10 +98,10 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
           {FORMAT_OPTIONS.map((option) => (
             <label
               key={option.value}
-              className={`flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 text-sm transition-colors ${
+              className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm transition-colors ${
                 format === option.value
-                  ? "border-indigo-400 bg-indigo-50 text-indigo-700"
-                  : "border-zinc-200 text-zinc-700 hover:bg-zinc-50"
+                  ? "border-violet-400 bg-violet-50 text-violet-700"
+                  : "border-slate-200 text-slate-700 hover:border-slate-300"
               }`}
             >
               <input
@@ -110,7 +110,7 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
                 value={option.value}
                 checked={format === option.value}
                 onChange={() => setFormat(option.value)}
-                className="accent-indigo-600"
+                className="accent-violet-600"
               />
               {option.label}
             </label>
@@ -119,11 +119,11 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
           {error && <p className="text-xs text-red-600">{error}</p>}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-zinc-200 px-5 py-4">
+        <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-4">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md border border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-50"
+            className="rounded-xl border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50"
           >
             Cancel
           </button>
@@ -131,7 +131,7 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
             type="button"
             onClick={handleExport}
             disabled={exporting}
-            className="flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:bg-indigo-300"
+            className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-500 px-3 py-1.5 text-sm font-medium text-white shadow-md shadow-violet-500/25 transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {exporting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             {exporting ? "Exporting..." : "Export"}

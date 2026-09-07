@@ -93,16 +93,16 @@ export default function TopBar() {
   }
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between border-b border-zinc-200 bg-white px-4">
+    <header className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm">
       <div className="flex items-center gap-6">
         <div className="flex items-center gap-2">
-          <span className="text-lg font-semibold tracking-tight text-zinc-900">
+          <span className="bg-gradient-to-r from-violet-600 to-fuchsia-500 bg-clip-text text-xl font-bold tracking-tight text-transparent">
             Edith
           </span>
-          <span className="text-zinc-300">/</span>
+          <span className="text-slate-300">/</span>
           <span
             title={currentDesignName}
-            className="max-w-[16rem] truncate text-sm text-zinc-500"
+            className="max-w-[16rem] truncate text-sm text-slate-500"
           >
             {currentDesignName}
           </span>
@@ -111,14 +111,14 @@ export default function TopBar() {
           <button
             type="button"
             onClick={addText}
-            className="rounded-md border border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50 active:bg-zinc-100"
+            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 active:bg-violet-100"
           >
             Add Text
           </button>
           <button
             type="button"
             onClick={addRectangle}
-            className="rounded-md border border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50 active:bg-zinc-100"
+            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 active:bg-violet-100"
           >
             Add Rectangle
           </button>
@@ -127,13 +127,13 @@ export default function TopBar() {
           <button
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
-            className="flex items-center gap-1.5 rounded-md border border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50 active:bg-zinc-100"
+            className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 active:bg-violet-100"
           >
             {sizeLabel}
-            <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+            <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
           </button>
           {menuOpen && (
-            <div className="absolute left-0 top-full z-10 mt-1 w-56 rounded-md border border-zinc-200 bg-white p-1 shadow-lg">
+            <div className="absolute left-0 top-full z-10 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
               {!customMode ? (
                 <>
                   {SIZE_PRESETS.map((preset) => {
@@ -148,14 +148,14 @@ export default function TopBar() {
                           setCanvasSize(preset.width, preset.height);
                           setMenuOpen(false);
                         }}
-                        className={`flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-sm transition-colors ${
+                        className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors ${
                           isActive
-                            ? "bg-indigo-50 text-indigo-700"
-                            : "text-zinc-700 hover:bg-zinc-50"
+                            ? "bg-violet-50 text-violet-700"
+                            : "text-slate-700 hover:bg-violet-50 hover:text-violet-700"
                         }`}
                       >
                         <span>{preset.label}</span>
-                        <span className="text-xs text-zinc-400">
+                        <span className="text-xs text-slate-400">
                           {preset.width}×{preset.height}
                         </span>
                       </button>
@@ -164,10 +164,10 @@ export default function TopBar() {
                   <button
                     type="button"
                     onClick={openCustom}
-                    className={`flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-sm transition-colors ${
+                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors ${
                       !activePreset
-                        ? "bg-indigo-50 text-indigo-700"
-                        : "text-zinc-700 hover:bg-zinc-50"
+                        ? "bg-violet-50 text-violet-700"
+                        : "text-slate-700 hover:bg-violet-50 hover:text-violet-700"
                     }`}
                   >
                     Custom
@@ -176,24 +176,24 @@ export default function TopBar() {
               ) : (
                 <div className="p-2">
                   <div className="mb-2 flex items-center gap-2">
-                    <label className="flex-1 text-xs text-zinc-500">
+                    <label className="flex-1 text-xs text-slate-500">
                       Width
                       <input
                         type="number"
                         min={1}
                         value={customWidth}
                         onChange={(e) => setCustomWidth(e.target.value)}
-                        className="mt-1 w-full rounded border border-zinc-200 px-2 py-1 text-sm text-zinc-900 focus:border-indigo-400 focus:outline-none"
+                        className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1 text-sm text-slate-900 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-100"
                       />
                     </label>
-                    <label className="flex-1 text-xs text-zinc-500">
+                    <label className="flex-1 text-xs text-slate-500">
                       Height
                       <input
                         type="number"
                         min={1}
                         value={customHeight}
                         onChange={(e) => setCustomHeight(e.target.value)}
-                        className="mt-1 w-full rounded border border-zinc-200 px-2 py-1 text-sm text-zinc-900 focus:border-indigo-400 focus:outline-none"
+                        className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1 text-sm text-slate-900 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-100"
                       />
                     </label>
                   </div>
@@ -201,14 +201,14 @@ export default function TopBar() {
                     <button
                       type="button"
                       onClick={() => setCustomMode(false)}
-                      className="flex-1 rounded-md border border-zinc-200 px-2.5 py-1.5 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-50"
+                      className="flex-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50"
                     >
                       Back
                     </button>
                     <button
                       type="button"
                       onClick={applyCustomSize}
-                      className="flex-1 rounded-md bg-indigo-600 px-2.5 py-1.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500"
+                      className="flex-1 rounded-xl bg-violet-600 px-2.5 py-1.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-violet-700"
                     >
                       Apply
                     </button>
@@ -226,10 +226,10 @@ export default function TopBar() {
           disabled={!canUndo}
           title="Undo"
           aria-label="Undo"
-          className={`flex h-9 w-9 items-center justify-center rounded-md transition-colors ${
+          className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
             canUndo
-              ? "text-zinc-700 hover:bg-zinc-100 active:bg-zinc-200"
-              : "cursor-not-allowed text-zinc-300"
+              ? "text-slate-700 hover:bg-violet-50 hover:text-violet-600 active:bg-violet-100"
+              : "cursor-not-allowed text-slate-300"
           }`}
         >
           <Undo2 className="h-4 w-4" />
@@ -240,20 +240,20 @@ export default function TopBar() {
           disabled={!canRedo}
           title="Redo"
           aria-label="Redo"
-          className={`flex h-9 w-9 items-center justify-center rounded-md transition-colors ${
+          className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
             canRedo
-              ? "text-zinc-700 hover:bg-zinc-100 active:bg-zinc-200"
-              : "cursor-not-allowed text-zinc-300"
+              ? "text-slate-700 hover:bg-violet-50 hover:text-violet-600 active:bg-violet-100"
+              : "cursor-not-allowed text-slate-300"
           }`}
         >
           <Redo2 className="h-4 w-4" />
         </button>
-        <div className="mx-2 h-5 w-px bg-zinc-200" />
+        <div className="mx-2 h-5 w-px bg-slate-200" />
         <button
           type="button"
           onClick={() => setGalleryOpen(true)}
           title="My Designs"
-          className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100 active:bg-zinc-200"
+          className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-700 active:bg-violet-100"
         >
           <FolderOpen className="h-4 w-4" />
           My Designs
@@ -263,11 +263,11 @@ export default function TopBar() {
           onClick={handleSave}
           disabled={saveState === "saving"}
           title="Save"
-          className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+          className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium transition-colors ${
             saveState === "saved"
               ? "text-emerald-600"
-              : "text-zinc-700 hover:bg-zinc-100 active:bg-zinc-200"
-          } ${saveState === "saving" ? "cursor-not-allowed text-zinc-400" : ""}`}
+              : "text-slate-700 hover:bg-violet-50 hover:text-violet-700 active:bg-violet-100"
+          } ${saveState === "saving" ? "cursor-not-allowed text-slate-400" : ""}`}
         >
           {saveState === "saving" ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -282,7 +282,7 @@ export default function TopBar() {
           type="button"
           onClick={() => setExportOpen(true)}
           title="Export"
-          className="flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500 active:bg-indigo-700"
+          className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-500 px-3 py-1.5 text-sm font-medium text-white shadow-md shadow-violet-500/25 transition-all hover:from-violet-500 hover:to-fuchsia-400 active:shadow-sm"
         >
           <Download className="h-4 w-4" />
           Export

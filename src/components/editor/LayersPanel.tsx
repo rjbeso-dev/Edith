@@ -49,16 +49,16 @@ export default function LayersPanel() {
   return (
     <div className="flex h-64 shrink-0 flex-col overflow-hidden">
       <div className="flex items-center justify-between px-4 pt-4">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-violet-400">
           Layers
         </h2>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={groupSelected}
             title="Group"
             aria-label="Group"
-            className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-700 active:bg-zinc-200"
+            className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 active:bg-violet-100"
           >
             <Group className="h-4 w-4" />
           </button>
@@ -67,7 +67,7 @@ export default function LayersPanel() {
             onClick={ungroupSelected}
             title="Ungroup"
             aria-label="Ungroup"
-            className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-700 active:bg-zinc-200"
+            className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 active:bg-violet-100"
           >
             <Ungroup className="h-4 w-4" />
           </button>
@@ -76,9 +76,11 @@ export default function LayersPanel() {
 
       {displayLayers.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-10 text-center">
-          <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-md border border-dashed border-zinc-200 px-4 py-10 text-center">
-            <Layers className="h-5 w-5 text-zinc-300" />
-            <p className="text-sm text-zinc-400">No layers yet.</p>
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-200 px-4 py-10 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-violet-50 text-violet-400">
+              <Layers className="h-5 w-5" />
+            </div>
+            <p className="text-sm text-slate-400">No layers yet.</p>
           </div>
         </div>
       ) : (
@@ -110,20 +112,20 @@ export default function LayersPanel() {
                   setDropIndex(null);
                 }}
                 onClick={() => selectLayer(layer.id)}
-                className={`group mb-1 flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-sm transition-colors ${
+                className={`group mb-1.5 flex items-center gap-1.5 rounded-xl border px-2 py-1.5 text-sm transition-colors ${
                   isSelected
-                    ? "border-indigo-200 bg-indigo-50"
-                    : "border-transparent hover:bg-zinc-50"
-                } ${isDropTarget ? "border-t-2 border-t-indigo-500" : ""}`}
+                    ? "border-violet-300 bg-violet-50"
+                    : "border-transparent hover:bg-slate-50"
+                } ${isDropTarget ? "border-t-2 border-t-violet-500" : ""}`}
               >
-                <span className="flex h-6 w-4 shrink-0 cursor-grab items-center justify-center text-zinc-300 active:cursor-grabbing">
+                <span className="flex h-6 w-4 shrink-0 cursor-grab items-center justify-center text-slate-300 transition-colors group-hover:text-violet-400 active:cursor-grabbing">
                   <GripVertical className="h-3.5 w-3.5" />
                 </span>
                 <span
                   className={`flex-1 truncate ${
                     isSelected
-                      ? "font-medium text-indigo-700"
-                      : "text-zinc-700"
+                      ? "font-medium text-violet-700"
+                      : "text-slate-700"
                   }`}
                   title={layer.name}
                 >
@@ -137,7 +139,7 @@ export default function LayersPanel() {
                   }}
                   title={layer.visible ? "Hide" : "Show"}
                   aria-label={layer.visible ? "Hide layer" : "Show layer"}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-zinc-400 transition-colors hover:bg-zinc-200 hover:text-zinc-700"
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-violet-50 hover:text-violet-600"
                 >
                   {layer.visible ? (
                     <Eye className="h-3.5 w-3.5" />
@@ -153,7 +155,7 @@ export default function LayersPanel() {
                   }}
                   title={layer.locked ? "Unlock" : "Lock"}
                   aria-label={layer.locked ? "Unlock layer" : "Lock layer"}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-zinc-400 transition-colors hover:bg-zinc-200 hover:text-zinc-700"
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-violet-50 hover:text-violet-600"
                 >
                   {layer.locked ? (
                     <Lock className="h-3.5 w-3.5" />
@@ -169,7 +171,7 @@ export default function LayersPanel() {
                   }}
                   title="Duplicate"
                   aria-label="Duplicate layer"
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-zinc-400 transition-colors hover:bg-zinc-200 hover:text-zinc-700"
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-violet-50 hover:text-violet-600"
                 >
                   <Copy className="h-3.5 w-3.5" />
                 </button>
@@ -181,7 +183,7 @@ export default function LayersPanel() {
                   }}
                   title="Delete"
                   aria-label="Delete layer"
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-zinc-400 transition-colors hover:bg-red-100 hover:text-red-600"
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

@@ -89,7 +89,7 @@ export default function LeftSidebar() {
   ];
 
   return (
-    <nav className="flex w-20 shrink-0 flex-col items-center gap-1 border-r border-zinc-200 bg-white py-3">
+    <nav className="flex w-20 shrink-0 flex-col items-center gap-1 border-r border-slate-200 bg-white py-3 shadow-sm">
       <input
         ref={fileInputRef}
         type="file"
@@ -110,12 +110,12 @@ export default function LeftSidebar() {
             onDragLeave={isImages ? handleDragLeave : undefined}
             onDrop={isImages ? handleDrop : undefined}
             title={disabled ? `${label} (coming soon)` : label}
-            className={`flex w-16 flex-col items-center gap-1 rounded-md py-2.5 text-xs font-medium transition-colors ${
+            className={`flex w-16 flex-col items-center gap-1 rounded-xl py-2.5 text-xs font-medium transition-colors ${
               disabled
-                ? "cursor-not-allowed text-zinc-300"
+                ? "cursor-not-allowed text-slate-300"
                 : isImages && isDraggingImage
-                  ? "bg-zinc-100 text-zinc-900 ring-1 ring-inset ring-zinc-300"
-                  : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 active:bg-zinc-200"
+                  ? "bg-violet-50 text-violet-700 ring-2 ring-inset ring-violet-300"
+                  : "text-slate-600 hover:bg-violet-50 hover:text-violet-600 active:bg-violet-100"
             }`}
           >
             <Icon className="h-5 w-5" />

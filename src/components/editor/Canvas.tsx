@@ -74,7 +74,7 @@ export default function Canvas() {
   return (
     <div
       ref={containerRef}
-      className="w-full h-full flex items-center justify-center overflow-hidden bg-neutral-100 dark:bg-neutral-900"
+      className="w-full h-full flex items-center justify-center overflow-hidden workspace-bg"
     >
       <canvas ref={canvasElRef} />
     </div>
