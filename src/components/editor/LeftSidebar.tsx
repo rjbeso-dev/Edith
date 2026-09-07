@@ -7,11 +7,15 @@ import {
   Image as ImageIcon,
   LayoutTemplate,
   Minus,
+  QrCode,
   Sparkles,
   Square,
   Type,
 } from "lucide-react";
 import { useEditorStore } from "@/lib/store/editorStore";
+import TemplatesPanel from "@/components/editor/TemplatesPanel";
+import StockPhotosPanel from "@/components/editor/StockPhotosPanel";
+import QRCodePanel from "@/components/editor/QRCodePanel";
 
 interface NavItem {
   label: string;
@@ -29,6 +33,9 @@ export default function LeftSidebar() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const [isDraggingImage, setIsDraggingImage] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [stockOpen, setStockOpen] = useState(false);
+  const [qrCodeOpen, setQrCodeOpen] = useState(false);
 
   const handleFile = (file: File | undefined) => {
     if (!file) return;
@@ -84,8 +91,9 @@ export default function LeftSidebar() {
     { label: "Circle", icon: Circle, onClick: addCircle },
     { label: "Line", icon: Minus, onClick: addLine },
     { label: "Images", icon: ImageIcon },
-    { label: "Templates", icon: LayoutTemplate },
-    { label: "Stock", icon: Sparkles },
+    { label: "Templates", icon: LayoutTemplate, onClick: () => setTemplatesOpen(true) },
+    { label: "Stock", icon: Sparkles, onClick: () => setStockOpen(true) },
+    { label: "QR Code", icon: QrCode, onClick: () => setQrCodeOpen(true) },
   ];
 
   return (
@@ -128,6 +136,9 @@ export default function LeftSidebar() {
           {imageError}
         </p>
       )}
+      {templatesOpen && <TemplatesPanel onClose={() => setTemplatesOpen(false)} />}
+      {stockOpen && <StockPhotosPanel onClose={() => setStockOpen(false)} />}
+      {qrCodeOpen && <QRCodePanel onClose={() => setQrCodeOpen(false)} />}
     </nav>
   );
 }

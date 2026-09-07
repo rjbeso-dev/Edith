@@ -40,7 +40,7 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
 
   const exportPNG = useEditorStore((state) => state.exportPNG);
   const exportJPG = useEditorStore((state) => state.exportJPG);
-  const exportPDF = useEditorStore((state) => state.exportPDF);
+  const exportAllPagesAsPDF = useDesignStore((state) => state.exportAllPagesAsPDF);
   const currentDesignName = useDesignStore((state) => state.currentDesignName);
 
   const baseFilename = sanitizeFilename(currentDesignName);
@@ -59,7 +59,7 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
         const dataUrl = await exportJPG();
         downloadFromHref(dataUrl, `${baseFilename}.jpg`);
       } else {
-        const blob = await exportPDF();
+        const blob = await exportAllPagesAsPDF();
         const url = URL.createObjectURL(blob);
         downloadFromHref(url, `${baseFilename}.pdf`);
         URL.revokeObjectURL(url);

@@ -135,13 +135,82 @@ export default function PropertiesPanel() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <label className="text-xs font-medium text-slate-500">Fill</label>
-        <input
-          type="color"
-          value={selected.fill ?? "#000000"}
-          onChange={(e) => updateSelected({ fill: e.target.value })}
-          className="h-8 w-full cursor-pointer rounded-lg border border-slate-200"
-        />
+        <div className="flex items-center justify-between">
+          <label className="text-xs font-medium text-slate-500">Fill</label>
+          {selected.fillType !== undefined && (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => updateSelected({ fillType: "solid" })}
+                aria-pressed={selected.fillType === "solid"}
+                className={`rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
+                  selected.fillType === "solid" ? TOGGLE_BUTTON_ACTIVE : TOGGLE_BUTTON_INACTIVE
+                }`}
+              >
+                Solid
+              </button>
+              <button
+                type="button"
+                onClick={() => updateSelected({ fillType: "gradient" })}
+                aria-pressed={selected.fillType === "gradient"}
+                className={`rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
+                  selected.fillType === "gradient" ? TOGGLE_BUTTON_ACTIVE : TOGGLE_BUTTON_INACTIVE
+                }`}
+              >
+                Gradient
+              </button>
+            </div>
+          )}
+        </div>
+
+        {selected.fillType === "gradient" ? (
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={selected.gradientStops?.[0] ?? "#000000"}
+                onChange={(e) =>
+                  updateSelected({
+                    gradientStops: [e.target.value, selected.gradientStops?.[1] ?? "#ffffff"],
+                  })
+                }
+                className="h-8 w-full cursor-pointer rounded-lg border border-slate-200"
+              />
+              <input
+                type="color"
+                value={selected.gradientStops?.[1] ?? "#ffffff"}
+                onChange={(e) =>
+                  updateSelected({
+                    gradientStops: [selected.gradientStops?.[0] ?? "#000000", e.target.value],
+                  })
+                }
+                className="h-8 w-full cursor-pointer rounded-lg border border-slate-200"
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-slate-500">Angle</span>
+                <span className="text-xs text-slate-400">{selected.gradientAngle ?? 0}°</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={360}
+                step={1}
+                value={selected.gradientAngle ?? 0}
+                onChange={(e) => updateSelected({ gradientAngle: Number(e.target.value) })}
+                className="w-full accent-violet-600"
+              />
+            </div>
+          </div>
+        ) : (
+          <input
+            type="color"
+            value={selected.fill ?? "#000000"}
+            onChange={(e) => updateSelected({ fill: e.target.value })}
+            className="h-8 w-full cursor-pointer rounded-lg border border-slate-200"
+          />
+        )}
       </div>
 
       <div className="flex flex-col gap-2">
@@ -162,30 +231,130 @@ export default function PropertiesPanel() {
         />
       </div>
 
-      {selected.stroke !== undefined && (
-        <div className="flex flex-col gap-2">
-          <label className="text-xs font-medium text-slate-500">Stroke</label>
-          <input
-            type="color"
-            value={selected.stroke ?? "#000000"}
-            onChange={(e) => updateSelected({ stroke: e.target.value })}
-            className="h-8 w-full cursor-pointer rounded-lg border border-slate-200"
-          />
-        </div>
-      )}
+      <div className="flex flex-col gap-2">
+        <label className="text-xs font-medium text-slate-500">Outline</label>
+        <input
+          type="color"
+          value={selected.stroke}
+          onChange={(e) => updateSelected({ stroke: e.target.value })}
+          className="h-8 w-full cursor-pointer rounded-lg border border-slate-200"
+        />
+      </div>
 
-      {selected.strokeWidth !== undefined && (
-        <div className="flex flex-col gap-2">
-          <label className="text-xs font-medium text-slate-500">Stroke width</label>
-          <input
-            type="number"
-            min={0}
-            value={selected.strokeWidth}
-            onChange={(e) => updateSelected({ strokeWidth: Number(e.target.value) })}
-            className="w-full rounded-lg border border-slate-200 px-2 py-1 text-sm text-slate-700 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
-          />
+      <div className="flex flex-col gap-2">
+        <label className="text-xs font-medium text-slate-500">Outline width</label>
+        <input
+          type="number"
+          min={0}
+          value={selected.strokeWidth}
+          onChange={(e) => updateSelected({ strokeWidth: Number(e.target.value) })}
+          className="w-full rounded-lg border border-slate-200 px-2 py-1 text-sm text-slate-700 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+        />
+      </div>
+
+      <div className="flex flex-col gap-3 border-t border-slate-100 pt-4">
+        <div className="flex items-center justify-between">
+          <label className="text-xs font-medium text-slate-500">Shadow</label>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => updateSelected({ shadow: null })}
+              aria-pressed={selected.shadow === null}
+              className={`rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
+                selected.shadow === null ? TOGGLE_BUTTON_ACTIVE : TOGGLE_BUTTON_INACTIVE
+              }`}
+            >
+              Off
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                updateSelected({
+                  shadow: { color: "#000000", blur: 10, offsetX: 5, offsetY: 5 },
+                })
+              }
+              aria-pressed={selected.shadow !== null}
+              className={`rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
+                selected.shadow !== null ? TOGGLE_BUTTON_ACTIVE : TOGGLE_BUTTON_INACTIVE
+              }`}
+            >
+              On
+            </button>
+          </div>
         </div>
-      )}
+
+        {selected.shadow &&
+          (() => {
+            const shadow = selected.shadow;
+            return (
+              <>
+                <div className="flex flex-col gap-2">
+                  <label className="text-xs font-medium text-slate-500">Shadow color</label>
+                  <input
+                    type="color"
+                    value={shadow.color}
+                    onChange={(e) => updateSelected({ shadow: { ...shadow, color: e.target.value } })}
+                    className="h-8 w-full cursor-pointer rounded-lg border border-slate-200"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-slate-500">Blur</span>
+                    <span className="text-xs text-slate-400">{shadow.blur}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={50}
+                    step={1}
+                    value={shadow.blur}
+                    onChange={(e) =>
+                      updateSelected({ shadow: { ...shadow, blur: Number(e.target.value) } })
+                    }
+                    className="w-full accent-violet-600"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-slate-500">Offset X</span>
+                    <span className="text-xs text-slate-400">{shadow.offsetX}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-50}
+                    max={50}
+                    step={1}
+                    value={shadow.offsetX}
+                    onChange={(e) =>
+                      updateSelected({ shadow: { ...shadow, offsetX: Number(e.target.value) } })
+                    }
+                    className="w-full accent-violet-600"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-slate-500">Offset Y</span>
+                    <span className="text-xs text-slate-400">{shadow.offsetY}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-50}
+                    max={50}
+                    step={1}
+                    value={shadow.offsetY}
+                    onChange={(e) =>
+                      updateSelected({ shadow: { ...shadow, offsetY: Number(e.target.value) } })
+                    }
+                    className="w-full accent-violet-600"
+                  />
+                </div>
+              </>
+            );
+          })()}
+      </div>
 
       {selected.fontFamily !== undefined && (
         <>

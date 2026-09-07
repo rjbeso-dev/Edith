@@ -1,10 +1,16 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 
+export interface PageData {
+  id: string;
+  canvasJSON: object;
+  canvasSize: { width: number; height: number };
+}
+
 export interface StoredDesign {
   id: string;
   name: string;
-  canvasJSON: object;
-  canvasSize: { width: number; height: number };
+  pages: PageData[];
+  activePageIndex: number;
   thumbnail: string;
   updatedAt: number;
 }
@@ -17,7 +23,7 @@ interface EdithDB extends DBSchema {
 }
 
 const DB_NAME = "edith";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAME = "designs";
 
 let dbPromise: Promise<IDBPDatabase<EdithDB>> | null = null;
@@ -25,7 +31,13 @@ let dbPromise: Promise<IDBPDatabase<EdithDB>> | null = null;
 function getDB(): Promise<IDBPDatabase<EdithDB>> {
   if (!dbPromise) {
     dbPromise = openDB<EdithDB>(DB_NAME, DB_VERSION, {
-      upgrade(db) {
+      upgrade(db, oldVersion) {
+        // v1 stored a single canvasJSON/canvasSize per design; v2 moved to a
+        // pages array. No release has shipped yet, so old records are simply
+        // dropped rather than migrated.
+        if (oldVersion < 2 && db.objectStoreNames.contains(STORE_NAME)) {
+          db.deleteObjectStore(STORE_NAME);
+        }
         if (!db.objectStoreNames.contains(STORE_NAME)) {
           db.createObjectStore(STORE_NAME, { keyPath: "id" });
         }

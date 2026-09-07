@@ -9,6 +9,9 @@ import {
   FabricImage,
   Group,
   ActiveSelection,
+  Gradient,
+  Shadow,
+  Color,
 } from 'fabric'
 import { PDFDocument } from 'pdf-lib'
 
@@ -18,13 +21,19 @@ const MAX_HISTORY = 50
 const SNAP_PX = 8
 const GUIDE_COLOR = '#FF4785'
 const IMAGE_MAX_SIZE_RATIO = 0.6
+const DEFAULT_FILL_COLOR = '#4F46E5'
+const GRADIENT_LIGHTEN_AMOUNT = 0.4
 
 export interface SelectedObjectSnapshot {
   id: string
   type: string
   fill?: string
-  stroke?: string
-  strokeWidth?: number
+  fillType?: 'solid' | 'gradient'
+  gradientStops?: [string, string]
+  gradientAngle?: number
+  stroke: string
+  strokeWidth: number
+  shadow: { color: string; blur: number; offsetX: number; offsetY: number } | null
   opacity: number
   fontFamily?: string
   fontSize?: number
@@ -135,17 +144,93 @@ function computeLayers(canvas: FabricCanvas): LayerInfo[] {
   return canvas.getObjects().map(buildLayerInfo)
 }
 
+function lightenColor(hex: string, amount: number): string {
+  const [r, g, b, a] = new Color(hex).getSource()
+  const mix = (channel: number) => Math.round(channel + (255 - channel) * amount)
+  return `#${new Color([mix(r), mix(g), mix(b), a]).toHex()}`
+}
+
+function gradientToStopPair(gradient: Gradient<'linear'>): [string, string] {
+  const stops = [...gradient.colorStops].sort((a, b) => a.offset - b.offset)
+  if (stops.length === 0) {
+    return [DEFAULT_FILL_COLOR, lightenColor(DEFAULT_FILL_COLOR, GRADIENT_LIGHTEN_AMOUNT)]
+  }
+  return [stops[0].color, stops[stops.length - 1].color]
+}
+
+function gradientToAngle(gradient: Gradient<'linear'>): number {
+  const { x1, y1, x2, y2 } = gradient.coords
+  const dx = x2 - x1
+  const dy = y2 - y1
+  if (dx === 0 && dy === 0) return 0
+  const angle = (Math.atan2(dy, dx) * 180) / Math.PI
+  return angle < 0 ? angle + 360 : angle
+}
+
+// gradientUnits 'pixels' (fabric's default) places coords in the object's own
+// unscaled width/height frame with (0,0) at its top-left corner - see
+// FabricObject._applyPatternGradientTransform, which offsets the drawing
+// context by -width/2 on top of the object's own centered render transform.
+// The line is anchored on the box's half-diagonal so it fully spans the
+// bounding box at any angle, and 0deg/90deg line up with left-to-right /
+// top-to-bottom per the spec (y grows downward, so rotating the direction
+// vector by +angle sweeps clockwise from "right" toward "down").
+function angleToLinearGradientCoords(
+  angleDeg: number,
+  width: number,
+  height: number
+): { x1: number; y1: number; x2: number; y2: number } {
+  const angleRad = (angleDeg * Math.PI) / 180
+  const dx = Math.cos(angleRad)
+  const dy = Math.sin(angleRad)
+  const cx = width / 2
+  const cy = height / 2
+  const radius = Math.sqrt(cx * cx + cy * cy) || 1
+  return {
+    x1: cx - dx * radius,
+    y1: cy - dy * radius,
+    x2: cx + dx * radius,
+    y2: cy + dy * radius,
+  }
+}
+
+function buildShadowSnapshot(shadow: Shadow | null): SelectedObjectSnapshot['shadow'] {
+  if (!shadow) return null
+  return {
+    color: shadow.color,
+    blur: shadow.blur,
+    offsetX: shadow.offsetX,
+    offsetY: shadow.offsetY,
+  }
+}
+
 function buildSelectedSnapshot(obj: FabricObject): SelectedObjectSnapshot {
   const raw = obj as unknown as Record<string, unknown>
   const snapshot: SelectedObjectSnapshot = {
     id: getObjectId(obj) ?? '',
     type: obj.type,
     opacity: typeof raw.opacity === 'number' ? raw.opacity : 1,
+    shadow: buildShadowSnapshot(obj.shadow),
+    stroke: typeof obj.stroke === 'string' ? obj.stroke : '#000000',
+    strokeWidth: typeof obj.strokeWidth === 'number' ? obj.strokeWidth : 0,
   }
 
   if (typeof raw.fill === 'string') snapshot.fill = raw.fill
-  if (typeof raw.stroke === 'string') snapshot.stroke = raw.stroke
-  if (typeof raw.strokeWidth === 'number') snapshot.strokeWidth = raw.strokeWidth
+
+  if (obj.type !== 'line') {
+    if (obj.fill instanceof Gradient) {
+      const gradient = obj.fill as Gradient<'linear'>
+      snapshot.fillType = 'gradient'
+      snapshot.gradientStops = gradientToStopPair(gradient)
+      snapshot.gradientAngle = gradientToAngle(gradient)
+    } else {
+      const baseColor = typeof obj.fill === 'string' ? obj.fill : DEFAULT_FILL_COLOR
+      snapshot.fillType = 'solid'
+      snapshot.gradientStops = [baseColor, lightenColor(baseColor, GRADIENT_LIGHTEN_AMOUNT)]
+      snapshot.gradientAngle = 0
+    }
+  }
+
   if (typeof raw.fontFamily === 'string') snapshot.fontFamily = raw.fontFamily
   if (typeof raw.fontSize === 'number') snapshot.fontSize = raw.fontSize
   if (typeof raw.fontWeight === 'string' || typeof raw.fontWeight === 'number') {
@@ -337,11 +422,11 @@ export const useEditorStore = create<EditorState>((set, get) => {
     return canvas.on({
       'object:added': () => {
         pushHistory(canvas)
-        refreshLayers(canvas)
+        if (!isRestoring && !isBatchingHistory) refreshLayers(canvas)
       },
       'object:removed': () => {
         pushHistory(canvas)
-        refreshLayers(canvas)
+        if (!isRestoring && !isBatchingHistory) refreshLayers(canvas)
       },
       'object:modified': () => {
         pushHistory(canvas)
@@ -532,11 +617,49 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const activeObject = canvas.getActiveObject()
       if (!activeObject) return
 
-      const { type: _type, id: _id, ...rest } = props
+      const { type: _type, id: _id, fillType, gradientStops, gradientAngle, shadow, ...rest } = props
       void _type
       void _id
 
       activeObject.set(rest)
+
+      if (shadow !== undefined) {
+        activeObject.set('shadow', shadow ? new Shadow(shadow) : null)
+      }
+
+      if (fillType !== undefined || gradientStops !== undefined || gradientAngle !== undefined) {
+        const current = get().selected
+        const nextFillType = fillType ?? current?.fillType ?? 'solid'
+
+        if (nextFillType === 'gradient') {
+          const stops =
+            gradientStops ??
+            current?.gradientStops ??
+            [DEFAULT_FILL_COLOR, lightenColor(DEFAULT_FILL_COLOR, GRADIENT_LIGHTEN_AMOUNT)]
+          const angle = gradientAngle ?? current?.gradientAngle ?? 0
+          const coords = angleToLinearGradientCoords(angle, activeObject.width || 1, activeObject.height || 1)
+
+          activeObject.set(
+            'fill',
+            new Gradient<'linear'>({
+              type: 'linear',
+              coords,
+              colorStops: [
+                { offset: 0, color: stops[0] },
+                { offset: 1, color: stops[1] },
+              ],
+            })
+          )
+        } else {
+          const solidColor =
+            (typeof rest.fill === 'string' ? rest.fill : undefined) ??
+            gradientStops?.[0] ??
+            current?.gradientStops?.[0] ??
+            DEFAULT_FILL_COLOR
+          activeObject.set('fill', solidColor)
+        }
+      }
+
       activeObject.setCoords()
       canvas.requestRenderAll()
       set({ selected: buildSelectedSnapshot(activeObject) })
@@ -696,6 +819,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
       isRestoring = true
       try {
         await canvas.loadFromJSON(data.canvasJSON as Record<string, unknown>)
+        for (const obj of canvas.getObjects()) {
+          if (!getObjectId(obj)) assignId(obj)
+        }
         canvas.requestRenderAll()
       } finally {
         isRestoring = false
