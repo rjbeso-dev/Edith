@@ -20,6 +20,7 @@ FabricObject.customProperties = ['id']
 const MAX_HISTORY = 50
 const SNAP_PX = 8
 const GUIDE_COLOR = '#FF4785'
+export const PLACED_GUIDE_COLOR = '#00C4CC'
 const IMAGE_MAX_SIZE_RATIO = 0.6
 const DEFAULT_FILL_COLOR = '#4F46E5'
 const GRADIENT_LIGHTEN_AMOUNT = 0.4
@@ -53,6 +54,12 @@ export interface LayerInfo {
   locked: boolean
 }
 
+export interface Guide {
+  id: string
+  orientation: 'horizontal' | 'vertical'
+  position: number
+}
+
 interface EditorState {
   canvas: FabricCanvas | null
   setCanvas: (canvas: FabricCanvas | null) => void
@@ -79,6 +86,10 @@ interface EditorState {
   reorderLayer: (id: string, toIndex: number) => void
   groupSelected: () => void
   ungroupSelected: () => void
+  guides: Guide[]
+  addGuide: (orientation: 'horizontal' | 'vertical', position: number) => void
+  updateGuidePosition: (id: string, position: number) => void
+  removeGuide: (id: string) => void
   serializeDesign: () => { canvasJSON: object; canvasSize: { width: number; height: number } }
   loadDesign: (data: { canvasJSON: object; canvasSize: { width: number; height: number } }) => Promise<void>
   exportPNG: (opts?: { transparent?: boolean; multiplier?: number }) => Promise<string>
@@ -265,7 +276,7 @@ function getEdges(bounds: { left: number; top: number; width: number; height: nu
   }
 }
 
-function applySnapping(canvas: FabricCanvas, target: FabricObject) {
+function applySnapping(canvas: FabricCanvas, target: FabricObject, guides: Guide[]) {
   const zoom = canvas.getZoom() || 1
   const threshold = SNAP_PX / zoom
 
@@ -281,6 +292,14 @@ function applySnapping(canvas: FabricCanvas, target: FabricObject) {
     const edges = getEdges(obj.getBoundingRect())
     xCandidates.push(edges.left, edges.right, edges.centerX)
     yCandidates.push(edges.top, edges.bottom, edges.centerY)
+  }
+
+  for (const guide of guides) {
+    if (guide.orientation === 'vertical') {
+      xCandidates.push(guide.position)
+    } else {
+      yCandidates.push(guide.position)
+    }
   }
 
   let bestX: { distance: number; delta: number; guide: number } | null = null
@@ -384,6 +403,33 @@ function drawGuides(canvas: FabricCanvas, ctx: CanvasRenderingContext2D) {
   ctx.restore()
 }
 
+function drawPlacedGuides(canvas: FabricCanvas, ctx: CanvasRenderingContext2D, guides: Guide[]) {
+  if (guides.length === 0) return
+
+  const bounds = canvas.calcViewportBoundaries()
+  const zoom = canvas.getZoom() || 1
+  const v = canvas.viewportTransform
+
+  ctx.save()
+  ctx.transform(v[0], v[1], v[2], v[3], v[4], v[5])
+  ctx.lineWidth = 1 / zoom
+  ctx.strokeStyle = PLACED_GUIDE_COLOR
+
+  for (const guide of guides) {
+    ctx.beginPath()
+    if (guide.orientation === 'vertical') {
+      ctx.moveTo(guide.position, bounds.tl.y)
+      ctx.lineTo(guide.position, bounds.bl.y)
+    } else {
+      ctx.moveTo(bounds.tl.x, guide.position)
+      ctx.lineTo(bounds.tr.x, guide.position)
+    }
+    ctx.stroke()
+  }
+
+  ctx.restore()
+}
+
 export const useEditorStore = create<EditorState>((set, get) => {
   function pushHistory(canvas: FabricCanvas) {
     if (isRestoring || isBatchingHistory) return
@@ -432,9 +478,18 @@ export const useEditorStore = create<EditorState>((set, get) => {
         pushHistory(canvas)
         clearGuides(canvas)
       },
-      'object:moving': (e) => applySnapping(canvas, e.target),
+      'object:moving': (e) => applySnapping(canvas, e.target, get().guides),
       'mouse:up': () => clearGuides(canvas),
-      'after:render': ({ ctx }) => drawGuides(canvas, ctx),
+      'after:render': ({ ctx }) => {
+        // toCanvasElement (used by every export path) renders onto a fresh
+        // offscreen canvas but still fires this same canvas instance's
+        // after:render, with ctx pointing at that offscreen context instead
+        // of the interactive one - skip drawing so guides never leak into
+        // exported images.
+        if (ctx !== canvas.getContext()) return
+        drawGuides(canvas, ctx)
+        drawPlacedGuides(canvas, ctx, get().guides)
+      },
       'selection:created': () => refreshSelection(canvas),
       'selection:updated': () => refreshSelection(canvas),
       'selection:cleared': () => set({ selected: null, selectedLayerId: null }),
@@ -464,6 +519,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     canvasSize: { width: 1080, height: 1080 },
     layers: [],
     selectedLayerId: null,
+    guides: [],
 
     setCanvas: (canvas) => {
       detachListeners?.()
@@ -803,6 +859,24 @@ export const useEditorStore = create<EditorState>((set, get) => {
       canvas.requestRenderAll()
     },
 
+    addGuide: (orientation, position) => {
+      const id = crypto.randomUUID()
+      set((state) => ({ guides: [...state.guides, { id, orientation, position }] }))
+      get().canvas?.requestRenderAll()
+    },
+
+    updateGuidePosition: (id, position) => {
+      set((state) => ({
+        guides: state.guides.map((guide) => (guide.id === id ? { ...guide, position } : guide)),
+      }))
+      get().canvas?.requestRenderAll()
+    },
+
+    removeGuide: (id) => {
+      set((state) => ({ guides: state.guides.filter((guide) => guide.id !== id) }))
+      get().canvas?.requestRenderAll()
+    },
+
     serializeDesign: () => {
       const canvas = get().canvas
       if (!canvas) throw new Error('No canvas to serialize')
@@ -835,6 +909,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         canRedo: false,
         selected: null,
         selectedLayerId: null,
+        guides: [],
       })
       refreshLayers(canvas)
     },
