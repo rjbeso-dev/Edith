@@ -1,7 +1,21 @@
 "use client";
 
-import { Download, Redo2, Save, Undo2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Download, Redo2, Save, Undo2 } from "lucide-react";
 import { useEditorStore } from "@/lib/store/editorStore";
+
+interface SizePreset {
+  label: string;
+  width: number;
+  height: number;
+}
+
+const SIZE_PRESETS: SizePreset[] = [
+  { label: "Instagram Post", width: 1080, height: 1080 },
+  { label: "Instagram Story", width: 1080, height: 1920 },
+  { label: "A4", width: 794, height: 1123 },
+  { label: "Widescreen", width: 1920, height: 1080 },
+];
 
 export default function TopBar() {
   const addText = useEditorStore((state) => state.addText);
@@ -10,6 +24,49 @@ export default function TopBar() {
   const redo = useEditorStore((state) => state.redo);
   const canUndo = useEditorStore((state) => state.canUndo);
   const canRedo = useEditorStore((state) => state.canRedo);
+  const canvasSize = useEditorStore((state) => state.canvasSize);
+  const setCanvasSize = useEditorStore((state) => state.setCanvasSize);
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [customMode, setCustomMode] = useState(false);
+  const [customWidth, setCustomWidth] = useState(String(canvasSize.width));
+  const [customHeight, setCustomHeight] = useState(String(canvasSize.height));
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  const activePreset = SIZE_PRESETS.find(
+    (preset) =>
+      preset.width === canvasSize.width && preset.height === canvasSize.height,
+  );
+  const sizeLabel = activePreset
+    ? activePreset.label
+    : `Custom (${canvasSize.width}×${canvasSize.height})`;
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+        setCustomMode(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  function openCustom() {
+    setCustomWidth(String(canvasSize.width));
+    setCustomHeight(String(canvasSize.height));
+    setCustomMode(true);
+  }
+
+  function applyCustomSize() {
+    const width = Math.round(Number(customWidth));
+    const height = Math.round(Number(customHeight));
+    if (!Number.isFinite(width) || !Number.isFinite(height)) return;
+    if (width <= 0 || height <= 0) return;
+    setCanvasSize(width, height);
+    setMenuOpen(false);
+    setCustomMode(false);
+  }
 
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-zinc-200 bg-white px-4">
@@ -32,6 +89,101 @@ export default function TopBar() {
           >
             Add Rectangle
           </button>
+        </div>
+        <div className="relative" ref={menuRef}>
+          <button
+            type="button"
+            onClick={() => setMenuOpen((open) => !open)}
+            className="flex items-center gap-1.5 rounded-md border border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50 active:bg-zinc-100"
+          >
+            {sizeLabel}
+            <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+          </button>
+          {menuOpen && (
+            <div className="absolute left-0 top-full z-10 mt-1 w-56 rounded-md border border-zinc-200 bg-white p-1 shadow-lg">
+              {!customMode ? (
+                <>
+                  {SIZE_PRESETS.map((preset) => {
+                    const isActive =
+                      preset.width === canvasSize.width &&
+                      preset.height === canvasSize.height;
+                    return (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => {
+                          setCanvasSize(preset.width, preset.height);
+                          setMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-sm transition-colors ${
+                          isActive
+                            ? "bg-indigo-50 text-indigo-700"
+                            : "text-zinc-700 hover:bg-zinc-50"
+                        }`}
+                      >
+                        <span>{preset.label}</span>
+                        <span className="text-xs text-zinc-400">
+                          {preset.width}×{preset.height}
+                        </span>
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={openCustom}
+                    className={`flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-sm transition-colors ${
+                      !activePreset
+                        ? "bg-indigo-50 text-indigo-700"
+                        : "text-zinc-700 hover:bg-zinc-50"
+                    }`}
+                  >
+                    Custom
+                  </button>
+                </>
+              ) : (
+                <div className="p-2">
+                  <div className="mb-2 flex items-center gap-2">
+                    <label className="flex-1 text-xs text-zinc-500">
+                      Width
+                      <input
+                        type="number"
+                        min={1}
+                        value={customWidth}
+                        onChange={(e) => setCustomWidth(e.target.value)}
+                        className="mt-1 w-full rounded border border-zinc-200 px-2 py-1 text-sm text-zinc-900 focus:border-indigo-400 focus:outline-none"
+                      />
+                    </label>
+                    <label className="flex-1 text-xs text-zinc-500">
+                      Height
+                      <input
+                        type="number"
+                        min={1}
+                        value={customHeight}
+                        onChange={(e) => setCustomHeight(e.target.value)}
+                        className="mt-1 w-full rounded border border-zinc-200 px-2 py-1 text-sm text-zinc-900 focus:border-indigo-400 focus:outline-none"
+                      />
+                    </label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCustomMode(false)}
+                      className="flex-1 rounded-md border border-zinc-200 px-2.5 py-1.5 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-50"
+                    >
+                      Back
+                    </button>
+                    <button
+                      type="button"
+                      onClick={applyCustomSize}
+                      className="flex-1 rounded-md bg-indigo-600 px-2.5 py-1.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500"
+                    >
+                      Apply
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
       <div className="flex items-center gap-1">

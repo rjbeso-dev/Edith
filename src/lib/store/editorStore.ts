@@ -1,11 +1,25 @@
 import { create } from 'zustand'
-import { Canvas as FabricCanvas, Rect, Textbox, Circle, Line, FabricObject } from 'fabric'
+import {
+  Canvas as FabricCanvas,
+  Rect,
+  Textbox,
+  Circle,
+  Line,
+  FabricObject,
+  FabricImage,
+  Group,
+  ActiveSelection,
+} from 'fabric'
+
+FabricObject.customProperties = ['id']
 
 const MAX_HISTORY = 50
 const SNAP_PX = 8
 const GUIDE_COLOR = '#FF4785'
+const IMAGE_MAX_SIZE_RATIO = 0.6
 
 export interface SelectedObjectSnapshot {
+  id: string
   type: string
   fill?: string
   stroke?: string
@@ -21,33 +35,103 @@ export interface SelectedObjectSnapshot {
   lineHeight?: number
 }
 
+export interface LayerInfo {
+  id: string
+  type: string
+  name: string
+  visible: boolean
+  locked: boolean
+}
+
 interface EditorState {
   canvas: FabricCanvas | null
   setCanvas: (canvas: FabricCanvas | null) => void
+  canvasSize: { width: number; height: number }
+  setCanvasSize: (width: number, height: number) => void
   addText: () => void
   addRectangle: () => void
   addCircle: () => void
   addLine: () => void
+  addImage: (url: string) => Promise<void>
   undo: () => void
   redo: () => void
   canUndo: boolean
   canRedo: boolean
   selected: SelectedObjectSnapshot | null
   updateSelected: (props: Partial<SelectedObjectSnapshot>) => void
+  layers: LayerInfo[]
+  selectedLayerId: string | null
+  selectLayer: (id: string) => void
+  toggleLayerVisibility: (id: string) => void
+  toggleLayerLock: (id: string) => void
+  duplicateLayer: (id: string) => void
+  removeLayer: (id: string) => void
+  reorderLayer: (id: string, toIndex: number) => void
+  groupSelected: () => void
+  ungroupSelected: () => void
 }
 
 let undoStack: string[] = []
 let redoStack: string[] = []
 let isRestoring = false
+let isBatchingHistory = false
 let detachListeners: (() => void) | null = null
 let guideLines: { vertical: number[]; horizontal: number[] } = {
   vertical: [],
   horizontal: [],
 }
 
+function getObjectId(obj: FabricObject): string | undefined {
+  return (obj as unknown as { id?: string }).id
+}
+
+function findObjectById(canvas: FabricCanvas, id: string): FabricObject | undefined {
+  return canvas.getObjects().find((obj) => getObjectId(obj) === id)
+}
+
+function assignId(obj: FabricObject): void {
+  obj.set('id', crypto.randomUUID())
+}
+
+function deriveLayerName(obj: FabricObject): string {
+  switch (obj.type) {
+    case 'rect':
+      return 'Rectangle'
+    case 'circle':
+      return 'Circle'
+    case 'line':
+      return 'Line'
+    case 'textbox':
+    case 'i-text':
+    case 'text':
+      return 'Text'
+    case 'image':
+      return 'Image'
+    case 'group':
+      return 'Group'
+    default:
+      return obj.type ? obj.type.charAt(0).toUpperCase() + obj.type.slice(1) : 'Object'
+  }
+}
+
+function buildLayerInfo(obj: FabricObject): LayerInfo {
+  return {
+    id: getObjectId(obj) ?? '',
+    type: obj.type,
+    name: deriveLayerName(obj),
+    visible: obj.visible !== false,
+    locked: obj.selectable === false,
+  }
+}
+
+function computeLayers(canvas: FabricCanvas): LayerInfo[] {
+  return canvas.getObjects().map(buildLayerInfo)
+}
+
 function buildSelectedSnapshot(obj: FabricObject): SelectedObjectSnapshot {
   const raw = obj as unknown as Record<string, unknown>
   const snapshot: SelectedObjectSnapshot = {
+    id: getObjectId(obj) ?? '',
     type: obj.type,
     opacity: typeof raw.opacity === 'number' ? raw.opacity : 1,
   }
@@ -182,7 +266,7 @@ function drawGuides(canvas: FabricCanvas, ctx: CanvasRenderingContext2D) {
 
 export const useEditorStore = create<EditorState>((set, get) => {
   function pushHistory(canvas: FabricCanvas) {
-    if (isRestoring) return
+    if (isRestoring || isBatchingHistory) return
     const json = JSON.stringify(canvas.toJSON())
     undoStack.push(json)
     if (undoStack.length > MAX_HISTORY) undoStack.shift()
@@ -190,15 +274,40 @@ export const useEditorStore = create<EditorState>((set, get) => {
     set({ canUndo: undoStack.length > 1, canRedo: false })
   }
 
+  function refreshLayers(canvas: FabricCanvas) {
+    set({ layers: computeLayers(canvas) })
+  }
+
   function refreshSelection(canvas: FabricCanvas) {
     const activeObject = canvas.getActiveObject()
-    set({ selected: activeObject ? buildSelectedSnapshot(activeObject) : null })
+    const isMultiple = activeObject?.type === 'activeselection'
+    set({
+      selected: activeObject ? buildSelectedSnapshot(activeObject) : null,
+      selectedLayerId: activeObject && !isMultiple ? getObjectId(activeObject) ?? null : null,
+    })
+  }
+
+  function withHistoryBatch(canvas: FabricCanvas, fn: () => void) {
+    isBatchingHistory = true
+    try {
+      fn()
+    } finally {
+      isBatchingHistory = false
+    }
+    pushHistory(canvas)
+    refreshLayers(canvas)
   }
 
   function attachCanvasListeners(canvas: FabricCanvas): () => void {
     return canvas.on({
-      'object:added': () => pushHistory(canvas),
-      'object:removed': () => pushHistory(canvas),
+      'object:added': () => {
+        pushHistory(canvas)
+        refreshLayers(canvas)
+      },
+      'object:removed': () => {
+        pushHistory(canvas)
+        refreshLayers(canvas)
+      },
       'object:modified': () => {
         pushHistory(canvas)
         clearGuides(canvas)
@@ -208,7 +317,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       'after:render': ({ ctx }) => drawGuides(canvas, ctx),
       'selection:created': () => refreshSelection(canvas),
       'selection:updated': () => refreshSelection(canvas),
-      'selection:cleared': () => set({ selected: null }),
+      'selection:cleared': () => set({ selected: null, selectedLayerId: null }),
     })
   }
 
@@ -221,7 +330,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
         canUndo: undoStack.length > 1,
         canRedo: redoStack.length > 0,
         selected: null,
+        selectedLayerId: null,
       })
+      refreshLayers(canvas)
     })
   }
 
@@ -230,6 +341,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
     selected: null,
     canUndo: false,
     canRedo: false,
+    canvasSize: { width: 1080, height: 1080 },
+    layers: [],
+    selectedLayerId: null,
 
     setCanvas: (canvas) => {
       detachListeners?.()
@@ -238,6 +352,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       undoStack = []
       redoStack = []
       isRestoring = false
+      isBatchingHistory = false
       guideLines = { vertical: [], horizontal: [] }
 
       if (canvas) {
@@ -245,7 +360,18 @@ export const useEditorStore = create<EditorState>((set, get) => {
         undoStack.push(JSON.stringify(canvas.toJSON()))
       }
 
-      set({ canvas, selected: null, canUndo: false, canRedo: false })
+      set({
+        canvas,
+        selected: null,
+        selectedLayerId: null,
+        canUndo: false,
+        canRedo: false,
+        layers: canvas ? computeLayers(canvas) : [],
+      })
+    },
+
+    setCanvasSize: (width, height) => {
+      set({ canvasSize: { width, height } })
     },
 
     addText: () => {
@@ -258,6 +384,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         editable: true,
         selectable: true,
       })
+      assignId(textbox)
 
       canvas.viewportCenterObject(textbox)
       canvas.add(textbox)
@@ -277,6 +404,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         ry: 12,
         selectable: true,
       })
+      assignId(rect)
 
       canvas.viewportCenterObject(rect)
       canvas.add(rect)
@@ -293,6 +421,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         fill: '#4F46E5',
         selectable: true,
       })
+      assignId(circle)
 
       canvas.viewportCenterObject(circle)
       canvas.add(circle)
@@ -309,10 +438,35 @@ export const useEditorStore = create<EditorState>((set, get) => {
         strokeWidth: 4,
         selectable: true,
       })
+      assignId(line)
 
       canvas.viewportCenterObject(line)
       canvas.add(line)
       canvas.setActiveObject(line)
+      canvas.requestRenderAll()
+    },
+
+    addImage: async (url) => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const img = await FabricImage.fromURL(url, undefined, { selectable: true })
+      assignId(img)
+
+      const { width: canvasWidth, height: canvasHeight } = get().canvasSize
+      const maxWidth = canvasWidth * IMAGE_MAX_SIZE_RATIO
+      const maxHeight = canvasHeight * IMAGE_MAX_SIZE_RATIO
+      const currentWidth = img.width || 1
+      const currentHeight = img.height || 1
+
+      if (currentWidth > maxWidth || currentHeight > maxHeight) {
+        const scale = Math.min(maxWidth / currentWidth, maxHeight / currentHeight)
+        img.scale(scale)
+      }
+
+      canvas.viewportCenterObject(img)
+      canvas.add(img)
+      canvas.setActiveObject(img)
       canvas.requestRenderAll()
     },
 
@@ -343,13 +497,152 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const activeObject = canvas.getActiveObject()
       if (!activeObject) return
 
-      const { type: _type, ...rest } = props
+      const { type: _type, id: _id, ...rest } = props
       void _type
+      void _id
 
       activeObject.set(rest)
       activeObject.setCoords()
       canvas.requestRenderAll()
       set({ selected: buildSelectedSnapshot(activeObject) })
+    },
+
+    selectLayer: (id) => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const target = findObjectById(canvas, id)
+      if (!target) return
+
+      canvas.setActiveObject(target)
+      canvas.requestRenderAll()
+    },
+
+    toggleLayerVisibility: (id) => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const target = findObjectById(canvas, id)
+      if (!target) return
+
+      target.set('visible', !(target.visible !== false))
+      canvas.requestRenderAll()
+      refreshLayers(canvas)
+    },
+
+    toggleLayerLock: (id) => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const target = findObjectById(canvas, id)
+      if (!target) return
+
+      const willLock = target.selectable !== false
+      target.set({
+        selectable: !willLock,
+        evented: !willLock,
+        lockMovementX: willLock,
+        lockMovementY: willLock,
+      })
+
+      if (willLock && canvas.getActiveObject() === target) {
+        canvas.discardActiveObject()
+      }
+
+      canvas.requestRenderAll()
+      refreshLayers(canvas)
+    },
+
+    duplicateLayer: (id) => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const target = findObjectById(canvas, id)
+      if (!target) return
+
+      target.clone().then((cloned) => {
+        assignId(cloned)
+        cloned.set({
+          left: (target.left ?? 0) + 20,
+          top: (target.top ?? 0) + 20,
+        })
+        canvas.add(cloned)
+        canvas.setActiveObject(cloned)
+        canvas.requestRenderAll()
+      })
+    },
+
+    removeLayer: (id) => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const target = findObjectById(canvas, id)
+      if (!target) return
+
+      canvas.remove(target)
+      canvas.requestRenderAll()
+    },
+
+    reorderLayer: (id, toIndex) => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const target = findObjectById(canvas, id)
+      if (!target) return
+
+      const clampedIndex = Math.max(0, Math.min(toIndex, canvas.getObjects().length - 1))
+      const moved = canvas.moveObjectTo(target, clampedIndex)
+      if (!moved) return
+
+      canvas.requestRenderAll()
+      pushHistory(canvas)
+      refreshLayers(canvas)
+    },
+
+    groupSelected: () => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const activeObject = canvas.getActiveObject()
+      if (!activeObject || activeObject.type !== 'activeselection') return
+
+      const objects = (activeObject as ActiveSelection).getObjects().slice()
+      if (objects.length < 2) return
+
+      withHistoryBatch(canvas, () => {
+        canvas.discardActiveObject()
+        canvas.remove(...objects)
+        const group = new Group(objects)
+        assignId(group)
+        canvas.add(group)
+        canvas.setActiveObject(group)
+      })
+      canvas.requestRenderAll()
+    },
+
+    ungroupSelected: () => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const activeObject = canvas.getActiveObject()
+      if (!activeObject || activeObject.type !== 'group') return
+
+      const group = activeObject as Group
+
+      withHistoryBatch(canvas, () => {
+        const children = group.removeAll()
+        canvas.remove(group)
+        children.forEach((child) => {
+          if (!getObjectId(child)) assignId(child)
+          canvas.add(child)
+        })
+        if (children.length === 1) {
+          canvas.setActiveObject(children[0])
+        } else if (children.length > 1) {
+          canvas.setActiveObject(new ActiveSelection(children, { canvas }))
+        }
+      })
+      canvas.requestRenderAll()
     },
   }
 })

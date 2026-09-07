@@ -1,11 +1,9 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { Canvas as FabricCanvas } from 'fabric'
 import { useEditorStore } from '@/lib/store/editorStore'
 
-const DESIGN_WIDTH = 1080
-const DESIGN_HEIGHT = 1080
 const FIT_PADDING = 0.92
 
 export default function Canvas() {
@@ -13,13 +11,34 @@ export default function Canvas() {
   const canvasElRef = useRef<HTMLCanvasElement>(null)
   const fabricCanvasRef = useRef<FabricCanvas | null>(null)
   const setCanvas = useEditorStore((state) => state.setCanvas)
+  const canvasSize = useEditorStore((state) => state.canvasSize)
+
+  const fitToContainer = useCallback((width: number, height: number) => {
+    const container = containerRef.current
+    const fabricCanvas = fabricCanvasRef.current
+    if (!container || !fabricCanvas) return
+
+    const availableWidth = container.clientWidth * FIT_PADDING
+    const availableHeight = container.clientHeight * FIT_PADDING
+    if (availableWidth <= 0 || availableHeight <= 0) return
+
+    const scale = Math.min(availableWidth / width, availableHeight / height)
+
+    fabricCanvas.setDimensions({
+      width: width * scale,
+      height: height * scale,
+    })
+    fabricCanvas.setZoom(scale)
+    fabricCanvas.requestRenderAll()
+  }, [])
 
   useEffect(() => {
     if (!canvasElRef.current || !containerRef.current) return
 
+    const { width, height } = useEditorStore.getState().canvasSize
     const fabricCanvas = new FabricCanvas(canvasElRef.current, {
-      width: DESIGN_WIDTH,
-      height: DESIGN_HEIGHT,
+      width,
+      height,
       backgroundColor: '#ffffff',
       preserveObjectStacking: true,
     })
@@ -27,41 +46,30 @@ export default function Canvas() {
     fabricCanvasRef.current = fabricCanvas
     setCanvas(fabricCanvas)
 
-    const fitToContainer = () => {
-      const container = containerRef.current
-      if (!container) return
-
-      const availableWidth = container.clientWidth * FIT_PADDING
-      const availableHeight = container.clientHeight * FIT_PADDING
-      if (availableWidth <= 0 || availableHeight <= 0) return
-
-      const scale = Math.min(
-        availableWidth / DESIGN_WIDTH,
-        availableHeight / DESIGN_HEIGHT
-      )
-
-      fabricCanvas.setDimensions({
-        width: DESIGN_WIDTH * scale,
-        height: DESIGN_HEIGHT * scale,
-      })
-      fabricCanvas.setZoom(scale)
-      fabricCanvas.requestRenderAll()
+    const handleResize = () => {
+      const size = useEditorStore.getState().canvasSize
+      fitToContainer(size.width, size.height)
     }
 
-    fitToContainer()
+    handleResize()
 
-    const resizeObserver = new ResizeObserver(fitToContainer)
+    const resizeObserver = new ResizeObserver(handleResize)
     resizeObserver.observe(containerRef.current)
-    window.addEventListener('resize', fitToContainer)
+    window.addEventListener('resize', handleResize)
 
     return () => {
       resizeObserver.disconnect()
-      window.removeEventListener('resize', fitToContainer)
+      window.removeEventListener('resize', handleResize)
       setCanvas(null)
       fabricCanvasRef.current = null
       fabricCanvas.dispose()
     }
-  }, [setCanvas])
+  }, [setCanvas, fitToContainer])
+
+  useEffect(() => {
+    if (!fabricCanvasRef.current) return
+    fitToContainer(canvasSize.width, canvasSize.height)
+  }, [canvasSize, fitToContainer])
 
   return (
     <div

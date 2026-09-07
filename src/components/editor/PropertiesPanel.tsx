@@ -1,9 +1,12 @@
 "use client";
 
+import type { ChangeEvent } from "react";
 import { AlignCenter, AlignLeft, AlignRight, Bold, Italic } from "lucide-react";
 import { useEditorStore } from "@/lib/store/editorStore";
+import { GOOGLE_FONTS, loadGoogleFont } from "@/lib/fonts/googleFonts";
 
 const FONT_FAMILIES = ["Arial", "Georgia", "Times New Roman", "Courier New", "Verdana"];
+const GOOGLE_FONT_SET: ReadonlySet<string> = new Set(GOOGLE_FONTS);
 
 const ALIGN_OPTIONS = [
   { value: "left", icon: AlignLeft },
@@ -19,6 +22,19 @@ export default function PropertiesPanel() {
 
   const isBold = selected.fontWeight === "bold" || selected.fontWeight === 700;
   const isItalic = selected.fontStyle === "italic";
+
+  const handleFontChange = (e: ChangeEvent<HTMLSelectElement>) => {
+    const fontFamily = e.target.value;
+    updateSelected({ fontFamily });
+
+    if (GOOGLE_FONT_SET.has(fontFamily)) {
+      loadGoogleFont(fontFamily).then(() => {
+        if (useEditorStore.getState().selected?.fontFamily === fontFamily) {
+          updateSelected({ fontFamily });
+        }
+      });
+    }
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -81,14 +97,23 @@ export default function PropertiesPanel() {
             <label className="text-xs font-medium text-zinc-500">Font</label>
             <select
               value={selected.fontFamily}
-              onChange={(e) => updateSelected({ fontFamily: e.target.value })}
+              onChange={handleFontChange}
               className="w-full rounded-md border border-zinc-200 px-2 py-1.5 text-sm text-zinc-700"
             >
-              {FONT_FAMILIES.map((font) => (
-                <option key={font} value={font}>
-                  {font}
-                </option>
-              ))}
+              <optgroup label="Web safe">
+                {FONT_FAMILIES.map((font) => (
+                  <option key={font} value={font}>
+                    {font}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Google Fonts">
+                {GOOGLE_FONTS.map((font) => (
+                  <option key={font} value={font}>
+                    {font}
+                  </option>
+                ))}
+              </optgroup>
             </select>
           </div>
 
