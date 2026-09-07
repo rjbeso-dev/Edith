@@ -1,8 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Download, Redo2, Save, Undo2 } from "lucide-react";
+import { Check, ChevronDown, Download, FolderOpen, Loader2, Redo2, Save, Undo2 } from "lucide-react";
 import { useEditorStore } from "@/lib/store/editorStore";
+import { useDesignStore } from "@/lib/store/designStore";
+import DesignGallery from "@/components/editor/DesignGallery";
+import ExportModal from "@/components/editor/ExportModal";
+
+const SAVED_FLASH_MS = 1500;
 
 interface SizePreset {
   label: string;
@@ -27,11 +32,18 @@ export default function TopBar() {
   const canvasSize = useEditorStore((state) => state.canvasSize);
   const setCanvasSize = useEditorStore((state) => state.setCanvasSize);
 
+  const saveCurrentDesign = useDesignStore((state) => state.saveCurrentDesign);
+  const currentDesignName = useDesignStore((state) => state.currentDesignName);
+
   const [menuOpen, setMenuOpen] = useState(false);
   const [customMode, setCustomMode] = useState(false);
   const [customWidth, setCustomWidth] = useState(String(canvasSize.width));
   const [customHeight, setCustomHeight] = useState(String(canvasSize.height));
   const menuRef = useRef<HTMLDivElement | null>(null);
+
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
 
   const activePreset = SIZE_PRESETS.find(
     (preset) =>
@@ -68,12 +80,33 @@ export default function TopBar() {
     setCustomMode(false);
   }
 
+  async function handleSave() {
+    if (saveState === "saving") return;
+    setSaveState("saving");
+    try {
+      await saveCurrentDesign();
+      setSaveState("saved");
+      setTimeout(() => setSaveState("idle"), SAVED_FLASH_MS);
+    } catch {
+      setSaveState("idle");
+    }
+  }
+
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-zinc-200 bg-white px-4">
       <div className="flex items-center gap-6">
-        <span className="text-lg font-semibold tracking-tight text-zinc-900">
-          Edith
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-lg font-semibold tracking-tight text-zinc-900">
+            Edith
+          </span>
+          <span className="text-zinc-300">/</span>
+          <span
+            title={currentDesignName}
+            className="max-w-[16rem] truncate text-sm text-zinc-500"
+          >
+            {currentDesignName}
+          </span>
+        </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -218,23 +251,45 @@ export default function TopBar() {
         <div className="mx-2 h-5 w-px bg-zinc-200" />
         <button
           type="button"
-          disabled
-          title="Save (coming soon)"
-          className="flex cursor-not-allowed items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-zinc-300"
+          onClick={() => setGalleryOpen(true)}
+          title="My Designs"
+          className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100 active:bg-zinc-200"
         >
-          <Save className="h-4 w-4" />
-          Save
+          <FolderOpen className="h-4 w-4" />
+          My Designs
         </button>
         <button
           type="button"
-          disabled
-          title="Export (coming soon)"
-          className="flex cursor-not-allowed items-center gap-1.5 rounded-md bg-zinc-100 px-3 py-1.5 text-sm font-medium text-zinc-300"
+          onClick={handleSave}
+          disabled={saveState === "saving"}
+          title="Save"
+          className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+            saveState === "saved"
+              ? "text-emerald-600"
+              : "text-zinc-700 hover:bg-zinc-100 active:bg-zinc-200"
+          } ${saveState === "saving" ? "cursor-not-allowed text-zinc-400" : ""}`}
+        >
+          {saveState === "saving" ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : saveState === "saved" ? (
+            <Check className="h-4 w-4" />
+          ) : (
+            <Save className="h-4 w-4" />
+          )}
+          {saveState === "saving" ? "Saving..." : saveState === "saved" ? "Saved" : "Save"}
+        </button>
+        <button
+          type="button"
+          onClick={() => setExportOpen(true)}
+          title="Export"
+          className="flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500 active:bg-indigo-700"
         >
           <Download className="h-4 w-4" />
           Export
         </button>
       </div>
+      {galleryOpen && <DesignGallery onClose={() => setGalleryOpen(false)} />}
+      {exportOpen && <ExportModal onClose={() => setExportOpen(false)} />}
     </header>
   );
 }

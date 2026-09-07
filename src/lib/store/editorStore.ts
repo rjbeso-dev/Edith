@@ -10,6 +10,7 @@ import {
   Group,
   ActiveSelection,
 } from 'fabric'
+import { PDFDocument } from 'pdf-lib'
 
 FabricObject.customProperties = ['id']
 
@@ -69,6 +70,11 @@ interface EditorState {
   reorderLayer: (id: string, toIndex: number) => void
   groupSelected: () => void
   ungroupSelected: () => void
+  serializeDesign: () => { canvasJSON: object; canvasSize: { width: number; height: number } }
+  loadDesign: (data: { canvasJSON: object; canvasSize: { width: number; height: number } }) => Promise<void>
+  exportPNG: (opts?: { transparent?: boolean; multiplier?: number }) => Promise<string>
+  exportJPG: (opts?: { quality?: number; multiplier?: number }) => Promise<string>
+  exportPDF: () => Promise<Blob>
 }
 
 let undoStack: string[] = []
@@ -227,6 +233,34 @@ function applySnapping(canvas: FabricCanvas, target: FabricObject) {
 
   guideLines = nextGuides
   canvas.requestRenderAll()
+}
+
+function computeExportMultiplier(canvas: FabricCanvas, multiplier: number): number {
+  const zoom = canvas.getZoom() || 1
+  return multiplier / zoom
+}
+
+function capturePNGDataURL(
+  canvas: FabricCanvas,
+  opts?: { transparent?: boolean; multiplier?: number }
+): string {
+  const multiplier = computeExportMultiplier(canvas, opts?.multiplier ?? 1)
+
+  if (!opts?.transparent) {
+    return canvas.toDataURL({ format: 'png', multiplier })
+  }
+
+  canvas.backgroundColor = ''
+  canvas.renderAll()
+  const dataUrl = canvas.toDataURL({ format: 'png', multiplier })
+  canvas.backgroundColor = '#ffffff'
+  canvas.renderAll()
+  return dataUrl
+}
+
+async function dataURLToArrayBuffer(dataUrl: string): Promise<ArrayBuffer> {
+  const response = await fetch(dataUrl)
+  return response.arrayBuffer()
 }
 
 function clearGuides(canvas: FabricCanvas) {
@@ -643,6 +677,72 @@ export const useEditorStore = create<EditorState>((set, get) => {
         }
       })
       canvas.requestRenderAll()
+    },
+
+    serializeDesign: () => {
+      const canvas = get().canvas
+      if (!canvas) throw new Error('No canvas to serialize')
+
+      return { canvasJSON: canvas.toJSON(), canvasSize: get().canvasSize }
+    },
+
+    loadDesign: async (data) => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      get().setCanvasSize(data.canvasSize.width, data.canvasSize.height)
+
+      isRestoring = true
+      try {
+        await canvas.loadFromJSON(data.canvasJSON as Record<string, unknown>)
+        canvas.requestRenderAll()
+      } finally {
+        isRestoring = false
+      }
+
+      undoStack = [JSON.stringify(canvas.toJSON())]
+      redoStack = []
+
+      set({
+        canUndo: false,
+        canRedo: false,
+        selected: null,
+        selectedLayerId: null,
+      })
+      refreshLayers(canvas)
+    },
+
+    exportPNG: async (opts) => {
+      const canvas = get().canvas
+      if (!canvas) throw new Error('No canvas available')
+
+      return capturePNGDataURL(canvas, opts)
+    },
+
+    exportJPG: async (opts) => {
+      const canvas = get().canvas
+      if (!canvas) throw new Error('No canvas available')
+
+      const multiplier = computeExportMultiplier(canvas, opts?.multiplier ?? 1)
+      return canvas.toDataURL({ format: 'jpeg', quality: opts?.quality ?? 0.92, multiplier })
+    },
+
+    exportPDF: async () => {
+      const canvas = get().canvas
+      if (!canvas) throw new Error('No canvas available')
+
+      const { width, height } = get().canvasSize
+      const dataUrl = capturePNGDataURL(canvas, { transparent: false })
+      const bytes = await dataURLToArrayBuffer(dataUrl)
+
+      const pdfDoc = await PDFDocument.create()
+      const pngImage = await pdfDoc.embedPng(bytes)
+      const page = pdfDoc.addPage([width, height])
+      page.drawImage(pngImage, { x: 0, y: 0, width, height })
+
+      const pdfBytes = await pdfDoc.save()
+      // pdf-lib's Uint8Array is typed over ArrayBufferLike, which TS's BlobPart (ArrayBuffer-only) rejects; the bytes are a real ArrayBuffer at runtime.
+      return new Blob([pdfBytes as BlobPart], { type: 'application/pdf' })
     },
   }
 })
