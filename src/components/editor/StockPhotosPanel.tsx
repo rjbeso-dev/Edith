@@ -49,28 +49,21 @@ export default function StockPhotosPanel({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-6"
-      onClick={onClose}
-    >
-      <div
-        className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl shadow-violet-900/10"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-          <h2 className="text-sm font-semibold text-slate-900">Stock photos</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            title="Close"
-            aria-label="Close"
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+    <div className="flex h-full w-80 shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white shadow-sm">
+      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+        <h2 className="text-sm font-semibold text-slate-900">Stock photos</h2>
+        <button
+          type="button"
+          onClick={onClose}
+          title="Close"
+          aria-label="Close"
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
 
-        {!configured ? (
+      {!configured ? (
           <div className="flex flex-col items-center justify-center gap-3 px-8 py-16 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-violet-50 text-violet-400">
               <ImageOff className="h-6 w-6" />
@@ -123,7 +116,7 @@ export default function StockPhotosPanel({ onClose }: { onClose: () => void }) {
                   Searching...
                 </div>
               ) : photos.length > 0 ? (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3">
                   {photos.map((photo) => (
                     <button
                       key={photo.id}
@@ -175,9 +168,8 @@ export default function StockPhotosPanel({ onClose }: { onClose: () => void }) {
                 <ExternalLink className="h-3 w-3" />
               </a>
             </div>
-          </>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Download, FolderOpen, Loader2, Redo2, Save, Undo2 } from "lucide-react";
+import { Check, Download, FolderOpen, Loader2, Maximize2, Redo2, Save, Undo2 } from "lucide-react";
 import { useEditorStore } from "@/lib/store/editorStore";
 import { useDesignStore } from "@/lib/store/designStore";
 import DesignGallery from "@/components/editor/DesignGallery";
@@ -23,8 +23,6 @@ const SIZE_PRESETS: SizePreset[] = [
 ];
 
 export default function TopBar() {
-  const addText = useEditorStore((state) => state.addText);
-  const addRectangle = useEditorStore((state) => state.addRectangle);
   const undo = useEditorStore((state) => state.undo);
   const redo = useEditorStore((state) => state.redo);
   const canUndo = useEditorStore((state) => state.canUndo);
@@ -107,35 +105,23 @@ export default function TopBar() {
             {currentDesignName}
           </span>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={addText}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 active:bg-violet-100"
-          >
-            Add Text
-          </button>
-          <button
-            type="button"
-            onClick={addRectangle}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 active:bg-violet-100"
-          >
-            Add Rectangle
-          </button>
-        </div>
         <div className="relative" ref={menuRef}>
           <button
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
+            title={sizeLabel}
             className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 active:bg-violet-100"
           >
-            {sizeLabel}
-            <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+            <Maximize2 className="h-3.5 w-3.5 text-slate-400" />
+            Resize
           </button>
           {menuOpen && (
             <div className="absolute left-0 top-full z-10 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
               {!customMode ? (
                 <>
+                  <div className="px-2.5 py-1.5 text-xs text-slate-400">
+                    {sizeLabel} · {canvasSize.width}×{canvasSize.height}
+                  </div>
                   {SIZE_PRESETS.map((preset) => {
                     const isActive =
                       preset.width === canvasSize.width &&

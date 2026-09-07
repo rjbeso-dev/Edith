@@ -8,24 +8,23 @@ import TemplatesPanel from "@/components/editor/TemplatesPanel";
 import StockPhotosPanel from "@/components/editor/StockPhotosPanel";
 import QRCodePanel from "@/components/editor/QRCodePanel";
 import ElementsPanel from "@/components/editor/ElementsPanel";
+import TextPanel from "@/components/editor/TextPanel";
+
+type PanelId = "templates" | "elements" | "text" | "stock" | "qrcode";
 
 interface NavItem {
   label: string;
   icon: LucideIcon;
-  onClick?: () => void;
+  panel?: PanelId;
 }
 
 export default function LeftSidebar() {
-  const addText = useEditorStore((state) => state.addText);
   const addImage = useEditorStore((state) => state.addImage);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const [isDraggingImage, setIsDraggingImage] = useState(false);
-  const [templatesOpen, setTemplatesOpen] = useState(false);
-  const [elementsOpen, setElementsOpen] = useState(false);
-  const [stockOpen, setStockOpen] = useState(false);
-  const [qrCodeOpen, setQrCodeOpen] = useState(false);
+  const [activePanel, setActivePanel] = useState<PanelId | null>(null);
 
   const handleFile = (file: File | undefined) => {
     if (!file) return;
@@ -75,63 +74,75 @@ export default function LeftSidebar() {
     handleFile(e.dataTransfer.files?.[0]);
   };
 
+  const togglePanel = (panel: PanelId) => {
+    setActivePanel((current) => (current === panel ? null : panel));
+  };
+
   const items: NavItem[] = [
-    { label: "Templates", icon: LayoutTemplate, onClick: () => setTemplatesOpen(true) },
-    { label: "Elements", icon: Grid2x2, onClick: () => setElementsOpen(true) },
-    { label: "Text", icon: Type, onClick: addText },
+    { label: "Templates", icon: LayoutTemplate, panel: "templates" },
+    { label: "Elements", icon: Grid2x2, panel: "elements" },
+    { label: "Text", icon: Type, panel: "text" },
     { label: "Images", icon: ImageIcon },
   ];
 
   return (
-    <nav className="flex w-20 shrink-0 flex-col items-center gap-1 border-r border-slate-200 bg-white py-3 shadow-sm">
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={handleFileChange}
-      />
-      {items.map(({ label, icon: Icon, onClick }) => {
-        const isImages = label === "Images";
-        const disabled = !onClick && !isImages;
-        return (
-          <button
-            key={label}
-            type="button"
-            disabled={disabled}
-            onClick={isImages ? handleImageClick : onClick}
-            onDragOver={isImages ? handleDragOver : undefined}
-            onDragLeave={isImages ? handleDragLeave : undefined}
-            onDrop={isImages ? handleDrop : undefined}
-            title={disabled ? `${label} (coming soon)` : label}
-            className={`flex w-16 flex-col items-center gap-1 rounded-xl py-2.5 text-xs font-medium transition-colors ${
-              disabled
-                ? "cursor-not-allowed text-slate-300"
-                : isImages && isDraggingImage
+    <div className="flex h-full shrink-0">
+      <nav className="flex w-20 shrink-0 flex-col items-center gap-1 border-r border-slate-200 bg-white py-3 shadow-sm">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={handleFileChange}
+        />
+        {items.map(({ label, icon: Icon, panel }) => {
+          const isImages = label === "Images";
+          const isActive = panel !== undefined && activePanel === panel;
+          return (
+            <button
+              key={label}
+              type="button"
+              onClick={isImages ? handleImageClick : () => panel && togglePanel(panel)}
+              onDragOver={isImages ? handleDragOver : undefined}
+              onDragLeave={isImages ? handleDragLeave : undefined}
+              onDrop={isImages ? handleDrop : undefined}
+              title={label}
+              className={`flex w-16 flex-col items-center gap-1 rounded-xl py-2.5 text-xs font-medium transition-colors ${
+                isImages && isDraggingImage
                   ? "bg-violet-50 text-violet-700 ring-2 ring-inset ring-violet-300"
-                  : "text-slate-600 hover:bg-violet-50 hover:text-violet-600 active:bg-violet-100"
-            }`}
-          >
-            <Icon className="h-5 w-5" />
-            {label}
-          </button>
-        );
-      })}
-      {imageError && (
-        <p className="px-2 text-center text-[10px] leading-tight text-red-500">
-          {imageError}
-        </p>
+                  : isActive
+                    ? "bg-violet-50 text-violet-700"
+                    : "text-slate-600 hover:bg-violet-50 hover:text-violet-600 active:bg-violet-100"
+              }`}
+            >
+              <Icon className="h-5 w-5" />
+              {label}
+            </button>
+          );
+        })}
+        {imageError && (
+          <p className="px-2 text-center text-[10px] leading-tight text-red-500">
+            {imageError}
+          </p>
+        )}
+      </nav>
+      {activePanel === "templates" && (
+        <TemplatesPanel onClose={() => setActivePanel(null)} />
       )}
-      {templatesOpen && <TemplatesPanel onClose={() => setTemplatesOpen(false)} />}
-      {elementsOpen && (
+      {activePanel === "elements" && (
         <ElementsPanel
-          onClose={() => setElementsOpen(false)}
-          onOpenStock={() => setStockOpen(true)}
-          onOpenQrCode={() => setQrCodeOpen(true)}
+          onClose={() => setActivePanel(null)}
+          onOpenStock={() => setActivePanel("stock")}
+          onOpenQrCode={() => setActivePanel("qrcode")}
         />
       )}
-      {stockOpen && <StockPhotosPanel onClose={() => setStockOpen(false)} />}
-      {qrCodeOpen && <QRCodePanel onClose={() => setQrCodeOpen(false)} />}
-    </nav>
+      {activePanel === "text" && <TextPanel onClose={() => setActivePanel(null)} />}
+      {activePanel === "stock" && (
+        <StockPhotosPanel onClose={() => setActivePanel(null)} />
+      )}
+      {activePanel === "qrcode" && (
+        <QRCodePanel onClose={() => setActivePanel(null)} />
+      )}
+    </div>
   );
 }

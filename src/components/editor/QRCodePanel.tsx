@@ -43,28 +43,21 @@ export default function QRCodePanel({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-6"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl shadow-violet-900/10"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-          <h2 className="text-sm font-semibold text-slate-900">QR code</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            title="Close"
-            aria-label="Close"
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+    <div className="flex h-full w-80 shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white shadow-sm">
+      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+        <h2 className="text-sm font-semibold text-slate-900">QR code</h2>
+        <button
+          type="button"
+          onClick={onClose}
+          title="Close"
+          aria-label="Close"
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
 
-        <div className="flex flex-col gap-4 px-5 py-5">
+      <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
           <form onSubmit={handleGenerate} className="flex flex-col gap-2">
             <label htmlFor="qr-text" className="text-xs font-medium text-slate-600">
               URL or text
@@ -106,26 +99,18 @@ export default function QRCodePanel({ onClose }: { onClose: () => void }) {
               </div>
             )}
           </div>
-        </div>
+      </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleAddToCanvas}
-            disabled={!previewUrl || adding}
-            className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-500 px-3 py-1.5 text-sm font-medium text-white shadow-md shadow-violet-500/25 transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {adding && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            {adding ? "Adding..." : "Add to canvas"}
-          </button>
-        </div>
+      <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-4 py-3">
+        <button
+          type="button"
+          onClick={handleAddToCanvas}
+          disabled={!previewUrl || adding}
+          className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-500 px-3 py-1.5 text-sm font-medium text-white shadow-md shadow-violet-500/25 transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {adding && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+          {adding ? "Adding..." : "Add to canvas"}
+        </button>
       </div>
     </div>
   );

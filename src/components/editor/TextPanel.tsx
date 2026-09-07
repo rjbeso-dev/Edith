@@ -1,0 +1,162 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Search, Type, X } from "lucide-react";
+import { useEditorStore } from "@/lib/store/editorStore";
+import { GOOGLE_FONTS, loadGoogleFont } from "@/lib/fonts/googleFonts";
+
+const WEB_SAFE_FONTS = ["Arial", "Georgia", "Times New Roman", "Courier New", "Verdana"];
+const GOOGLE_FONT_SET: ReadonlySet<string> = new Set(GOOGLE_FONTS);
+const ALL_FONTS = [...WEB_SAFE_FONTS, ...GOOGLE_FONTS];
+
+interface TextPreset {
+  label: string;
+  sampleText: string;
+  fontSize: number;
+  fontWeight: string;
+  previewClassName: string;
+}
+
+const PRESETS: TextPreset[] = [
+  {
+    label: "Add a heading",
+    sampleText: "Add a heading",
+    fontSize: 48,
+    fontWeight: "700",
+    previewClassName: "text-xl font-bold",
+  },
+  {
+    label: "Add a subheading",
+    sampleText: "Add a subheading",
+    fontSize: 32,
+    fontWeight: "600",
+    previewClassName: "text-base font-semibold",
+  },
+  {
+    label: "Add body text",
+    sampleText: "Add a little bit of body text",
+    fontSize: 20,
+    fontWeight: "400",
+    previewClassName: "text-sm",
+  },
+];
+
+export default function TextPanel({ onClose }: { onClose: () => void }) {
+  const addText = useEditorStore((state) => state.addText);
+  const [query, setQuery] = useState("");
+
+  const filteredFonts = useMemo(() => {
+    const trimmed = query.trim().toLowerCase();
+    if (!trimmed) return [];
+    return ALL_FONTS.filter((font) => font.toLowerCase().includes(trimmed));
+  }, [query]);
+
+  const isSearching = query.trim().length > 0;
+
+  function handleAddPreset(preset: TextPreset) {
+    addText();
+    const canvas = useEditorStore.getState().canvas;
+    const obj = canvas?.getActiveObject();
+    if (!canvas || !obj) return;
+
+    obj.set({
+      text: preset.sampleText,
+      fontSize: preset.fontSize,
+      fontWeight: preset.fontWeight,
+    });
+    canvas.viewportCenterObject(obj);
+    canvas.requestRenderAll();
+  }
+
+  async function handleAddFont(fontFamily: string) {
+    if (GOOGLE_FONT_SET.has(fontFamily)) {
+      await loadGoogleFont(fontFamily);
+    }
+
+    addText();
+    const canvas = useEditorStore.getState().canvas;
+    const obj = canvas?.getActiveObject();
+    if (!canvas || !obj) return;
+
+    obj.set({ fontFamily });
+    canvas.viewportCenterObject(obj);
+    canvas.requestRenderAll();
+  }
+
+  return (
+    <div className="flex h-full w-80 shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white shadow-sm">
+      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+        <h2 className="text-sm font-semibold text-slate-900">Text</h2>
+        <button
+          type="button"
+          onClick={onClose}
+          title="Close"
+          aria-label="Close"
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      <div className="border-b border-slate-200 px-4 py-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search fonts"
+            className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm text-slate-700 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+          />
+        </div>
+      </div>
+
+      <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-4 py-4">
+        {isSearching ? (
+          filteredFonts.length > 0 ? (
+            <div className="flex flex-col gap-1">
+              {filteredFonts.map((font) => (
+                <button
+                  key={font}
+                  type="button"
+                  onClick={() => handleAddFont(font)}
+                  style={{ fontFamily: GOOGLE_FONT_SET.has(font) ? undefined : font }}
+                  className="rounded-xl border border-slate-200 px-3 py-2.5 text-left text-sm text-slate-800 transition-colors hover:border-violet-300 hover:bg-violet-50"
+                >
+                  {font}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="py-8 text-center text-sm text-slate-400">No fonts found.</p>
+          )
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={addText}
+              className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-500 px-3 py-2.5 text-sm font-medium text-white shadow-md shadow-violet-500/25 transition-opacity hover:opacity-90"
+            >
+              <Type className="h-4 w-4" />
+              Add a text box
+            </button>
+
+            <div className="flex flex-col gap-2">
+              <p className="text-xs font-medium text-slate-500">Default text styles</p>
+              {PRESETS.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => handleAddPreset(preset)}
+                  className={`rounded-xl border border-slate-200 px-3 py-3 text-left text-slate-800 transition-colors hover:border-violet-300 hover:bg-violet-50 ${preset.previewClassName}`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
