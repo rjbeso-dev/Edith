@@ -2,20 +2,12 @@
 
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import type { LucideIcon } from "lucide-react";
-import {
-  Circle,
-  Image as ImageIcon,
-  LayoutTemplate,
-  Minus,
-  QrCode,
-  Sparkles,
-  Square,
-  Type,
-} from "lucide-react";
+import { Grid2x2, Image as ImageIcon, LayoutTemplate, Type } from "lucide-react";
 import { useEditorStore } from "@/lib/store/editorStore";
 import TemplatesPanel from "@/components/editor/TemplatesPanel";
 import StockPhotosPanel from "@/components/editor/StockPhotosPanel";
 import QRCodePanel from "@/components/editor/QRCodePanel";
+import ElementsPanel from "@/components/editor/ElementsPanel";
 
 interface NavItem {
   label: string;
@@ -25,15 +17,13 @@ interface NavItem {
 
 export default function LeftSidebar() {
   const addText = useEditorStore((state) => state.addText);
-  const addRectangle = useEditorStore((state) => state.addRectangle);
-  const addCircle = useEditorStore((state) => state.addCircle);
-  const addLine = useEditorStore((state) => state.addLine);
   const addImage = useEditorStore((state) => state.addImage);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const [isDraggingImage, setIsDraggingImage] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [elementsOpen, setElementsOpen] = useState(false);
   const [stockOpen, setStockOpen] = useState(false);
   const [qrCodeOpen, setQrCodeOpen] = useState(false);
 
@@ -86,14 +76,10 @@ export default function LeftSidebar() {
   };
 
   const items: NavItem[] = [
-    { label: "Text", icon: Type, onClick: addText },
-    { label: "Rectangle", icon: Square, onClick: addRectangle },
-    { label: "Circle", icon: Circle, onClick: addCircle },
-    { label: "Line", icon: Minus, onClick: addLine },
-    { label: "Images", icon: ImageIcon },
     { label: "Templates", icon: LayoutTemplate, onClick: () => setTemplatesOpen(true) },
-    { label: "Stock", icon: Sparkles, onClick: () => setStockOpen(true) },
-    { label: "QR Code", icon: QrCode, onClick: () => setQrCodeOpen(true) },
+    { label: "Elements", icon: Grid2x2, onClick: () => setElementsOpen(true) },
+    { label: "Text", icon: Type, onClick: addText },
+    { label: "Images", icon: ImageIcon },
   ];
 
   return (
@@ -137,6 +123,13 @@ export default function LeftSidebar() {
         </p>
       )}
       {templatesOpen && <TemplatesPanel onClose={() => setTemplatesOpen(false)} />}
+      {elementsOpen && (
+        <ElementsPanel
+          onClose={() => setElementsOpen(false)}
+          onOpenStock={() => setStockOpen(true)}
+          onOpenQrCode={() => setQrCodeOpen(true)}
+        />
+      )}
       {stockOpen && <StockPhotosPanel onClose={() => setStockOpen(false)} />}
       {qrCodeOpen && <QRCodePanel onClose={() => setQrCodeOpen(false)} />}
     </nav>
