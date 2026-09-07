@@ -1,7 +1,15 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
-import { Image as ImageIcon, LayoutTemplate, Shapes, Sparkles, Type } from "lucide-react";
+import {
+  Circle,
+  Image as ImageIcon,
+  LayoutTemplate,
+  Minus,
+  Sparkles,
+  Square,
+  Type,
+} from "lucide-react";
 import { useEditorStore } from "@/lib/store/editorStore";
 
 interface NavItem {
@@ -13,10 +21,14 @@ interface NavItem {
 export default function LeftSidebar() {
   const addText = useEditorStore((state) => state.addText);
   const addRectangle = useEditorStore((state) => state.addRectangle);
+  const addCircle = useEditorStore((state) => state.addCircle);
+  const addLine = useEditorStore((state) => state.addLine);
 
   const items: NavItem[] = [
     { label: "Text", icon: Type, onClick: addText },
-    { label: "Shapes", icon: Shapes, onClick: addRectangle },
+    { label: "Rectangle", icon: Square, onClick: addRectangle },
+    { label: "Circle", icon: Circle, onClick: addCircle },
+    { label: "Line", icon: Minus, onClick: addLine },
     { label: "Images", icon: ImageIcon },
     { label: "Templates", icon: LayoutTemplate },
     { label: "Stock", icon: Sparkles },

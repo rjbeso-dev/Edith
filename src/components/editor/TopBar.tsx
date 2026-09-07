@@ -6,6 +6,10 @@ import { useEditorStore } from "@/lib/store/editorStore";
 export default function TopBar() {
   const addText = useEditorStore((state) => state.addText);
   const addRectangle = useEditorStore((state) => state.addRectangle);
+  const undo = useEditorStore((state) => state.undo);
+  const redo = useEditorStore((state) => state.redo);
+  const canUndo = useEditorStore((state) => state.canUndo);
+  const canRedo = useEditorStore((state) => state.canRedo);
 
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-zinc-200 bg-white px-4">
@@ -33,19 +37,29 @@ export default function TopBar() {
       <div className="flex items-center gap-1">
         <button
           type="button"
-          disabled
-          title="Undo (coming soon)"
+          onClick={undo}
+          disabled={!canUndo}
+          title="Undo"
           aria-label="Undo"
-          className="flex h-9 w-9 cursor-not-allowed items-center justify-center rounded-md text-zinc-300"
+          className={`flex h-9 w-9 items-center justify-center rounded-md transition-colors ${
+            canUndo
+              ? "text-zinc-700 hover:bg-zinc-100 active:bg-zinc-200"
+              : "cursor-not-allowed text-zinc-300"
+          }`}
         >
           <Undo2 className="h-4 w-4" />
         </button>
         <button
           type="button"
-          disabled
-          title="Redo (coming soon)"
+          onClick={redo}
+          disabled={!canRedo}
+          title="Redo"
           aria-label="Redo"
-          className="flex h-9 w-9 cursor-not-allowed items-center justify-center rounded-md text-zinc-300"
+          className={`flex h-9 w-9 items-center justify-center rounded-md transition-colors ${
+            canRedo
+              ? "text-zinc-700 hover:bg-zinc-100 active:bg-zinc-200"
+              : "cursor-not-allowed text-zinc-300"
+          }`}
         >
           <Redo2 className="h-4 w-4" />
         </button>
