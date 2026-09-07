@@ -4,9 +4,15 @@ import { useMemo, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowLeft,
+  ArrowRight,
   Circle,
+  Diamond,
   Grid3x3,
+  Hexagon,
+  MessageSquare,
   Minus,
+  Pentagon,
+  Plus,
   QrCode,
   Search,
   Shapes,
@@ -46,7 +52,20 @@ interface SearchableItem {
   label: string;
   icon: LucideIcon;
   swatch: string;
-  action: "addRectangle" | "addCircle" | "addLine" | "addTriangle" | "addStar" | "openStock" | "openQrCode";
+  action:
+    | "addRectangle"
+    | "addCircle"
+    | "addLine"
+    | "addTriangle"
+    | "addStar"
+    | "addDiamond"
+    | "addPentagon"
+    | "addHexagon"
+    | "addArrow"
+    | "addSpeechBubble"
+    | "addCross"
+    | "openStock"
+    | "openQrCode";
 }
 
 const SEARCHABLE_ITEMS: SearchableItem[] = [
@@ -54,6 +73,12 @@ const SEARCHABLE_ITEMS: SearchableItem[] = [
   { id: "circle", label: "Circle", icon: Circle, swatch: "bg-violet-100 text-violet-600", action: "addCircle" },
   { id: "triangle", label: "Triangle", icon: Triangle, swatch: "bg-violet-100 text-violet-600", action: "addTriangle" },
   { id: "star", label: "Star", icon: Star, swatch: "bg-violet-100 text-violet-600", action: "addStar" },
+  { id: "diamond", label: "Diamond", icon: Diamond, swatch: "bg-violet-100 text-violet-600", action: "addDiamond" },
+  { id: "pentagon", label: "Pentagon", icon: Pentagon, swatch: "bg-violet-100 text-violet-600", action: "addPentagon" },
+  { id: "hexagon", label: "Hexagon", icon: Hexagon, swatch: "bg-violet-100 text-violet-600", action: "addHexagon" },
+  { id: "arrow", label: "Arrow", icon: ArrowRight, swatch: "bg-violet-100 text-violet-600", action: "addArrow" },
+  { id: "speech-bubble", label: "Speech bubble", icon: MessageSquare, swatch: "bg-violet-100 text-violet-600", action: "addSpeechBubble" },
+  { id: "cross", label: "Cross", icon: Plus, swatch: "bg-violet-100 text-violet-600", action: "addCross" },
   { id: "line", label: "Line", icon: Minus, swatch: "bg-violet-100 text-violet-600", action: "addLine" },
   { id: "stock", label: "Stock photos", icon: Sparkles, swatch: "bg-fuchsia-100 text-fuchsia-600", action: "openStock" },
   { id: "qrcode", label: "QR code", icon: QrCode, swatch: "bg-indigo-100 text-indigo-600", action: "openQrCode" },
@@ -73,6 +98,12 @@ export default function ElementsPanel({ onClose, onOpenStock, onOpenQrCode }: El
   const addLine = useEditorStore((state) => state.addLine);
   const addTriangle = useEditorStore((state) => state.addTriangle);
   const addStar = useEditorStore((state) => state.addStar);
+  const addDiamond = useEditorStore((state) => state.addDiamond);
+  const addPentagon = useEditorStore((state) => state.addPentagon);
+  const addHexagon = useEditorStore((state) => state.addHexagon);
+  const addArrow = useEditorStore((state) => state.addArrow);
+  const addSpeechBubble = useEditorStore((state) => state.addSpeechBubble);
+  const addCross = useEditorStore((state) => state.addCross);
   const addSvgGraphic = useEditorStore((state) => state.addSvgGraphic);
   const addTable = useEditorStore((state) => state.addTable);
 
@@ -113,6 +144,24 @@ export default function ElementsPanel({ onClose, onOpenStock, onOpenQrCode }: El
         return;
       case "addStar":
         addStar();
+        return;
+      case "addDiamond":
+        addDiamond();
+        return;
+      case "addPentagon":
+        addPentagon();
+        return;
+      case "addHexagon":
+        addHexagon();
+        return;
+      case "addArrow":
+        addArrow();
+        return;
+      case "addSpeechBubble":
+        addSpeechBubble();
+        return;
+      case "addCross":
+        addCross();
         return;
       case "addLine":
         addLine();
@@ -230,7 +279,7 @@ export default function ElementsPanel({ onClose, onOpenStock, onOpenQrCode }: El
             )}
 
             {activeCategory === "shapes" && (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-3">
                 <button type="button" onClick={addRectangle} className={shapeButtonClass}>
                   <div className={swatchClass}>
                     <Square className="h-6 w-6" />
@@ -249,11 +298,47 @@ export default function ElementsPanel({ onClose, onOpenStock, onOpenQrCode }: El
                   </div>
                   <span className="text-xs font-medium text-slate-700">Triangle</span>
                 </button>
+                <button type="button" onClick={addDiamond} className={shapeButtonClass}>
+                  <div className={swatchClass}>
+                    <Diamond className="h-6 w-6" />
+                  </div>
+                  <span className="text-xs font-medium text-slate-700">Diamond</span>
+                </button>
+                <button type="button" onClick={addPentagon} className={shapeButtonClass}>
+                  <div className={swatchClass}>
+                    <Pentagon className="h-6 w-6" />
+                  </div>
+                  <span className="text-xs font-medium text-slate-700">Pentagon</span>
+                </button>
+                <button type="button" onClick={addHexagon} className={shapeButtonClass}>
+                  <div className={swatchClass}>
+                    <Hexagon className="h-6 w-6" />
+                  </div>
+                  <span className="text-xs font-medium text-slate-700">Hexagon</span>
+                </button>
                 <button type="button" onClick={addStar} className={shapeButtonClass}>
                   <div className={swatchClass}>
                     <Star className="h-6 w-6" />
                   </div>
                   <span className="text-xs font-medium text-slate-700">Star</span>
+                </button>
+                <button type="button" onClick={addArrow} className={shapeButtonClass}>
+                  <div className={swatchClass}>
+                    <ArrowRight className="h-6 w-6" />
+                  </div>
+                  <span className="text-xs font-medium text-slate-700">Arrow</span>
+                </button>
+                <button type="button" onClick={addCross} className={shapeButtonClass}>
+                  <div className={swatchClass}>
+                    <Plus className="h-6 w-6" />
+                  </div>
+                  <span className="text-xs font-medium text-slate-700">Cross</span>
+                </button>
+                <button type="button" onClick={addSpeechBubble} className={shapeButtonClass}>
+                  <div className={swatchClass}>
+                    <MessageSquare className="h-6 w-6" />
+                  </div>
+                  <span className="text-xs font-medium text-slate-700">Speech bubble</span>
                 </button>
                 <button type="button" onClick={addLine} className={shapeButtonClass}>
                   <div className={swatchClass}>

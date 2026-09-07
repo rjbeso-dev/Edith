@@ -26,11 +26,36 @@ const MAX_HISTORY = 50
 const SNAP_PX = 8
 const GUIDE_COLOR = '#FF4785'
 export const PLACED_GUIDE_COLOR = '#00C4CC'
+// Canvas-space cutoff (not zoom-adjusted, unlike SNAP_PX) so distance labels
+// stay bounded to genuinely nearby shapes regardless of zoom level - about a
+// third of the default 1080px canvas, past which a gap reads as "unrelated"
+// rather than "adjacent".
+const DISTANCE_LABEL_MAX_GAP_PX = 300
+const DISTANCE_LABEL_FONT_PX = 11
+const DISTANCE_LABEL_PAD_X = 5
+const DISTANCE_LABEL_PAD_Y = 3
+const DISTANCE_LABEL_RADIUS = 4
+const DISTANCE_TICK_LENGTH = 8
 const IMAGE_MAX_SIZE_RATIO = 0.6
 const DEFAULT_FILL_COLOR = '#4F46E5'
 const GRADIENT_LIGHTEN_AMOUNT = 0.4
 const STAR_OUTER_RADIUS = 90
 const STAR_INNER_RADIUS_RATIO = 0.4
+const REGULAR_POLYGON_RADIUS = 90
+const DIAMOND_RADIUS = 75
+const ARROW_TOTAL_LENGTH = 160
+const ARROW_SHAFT_HEIGHT = 40
+const ARROW_HEAD_LENGTH = 60
+const ARROW_HEAD_WIDTH = 80
+const CROSS_ARM_REACH = 70
+const CROSS_BAR_THICKNESS = 45
+const SPEECH_BUBBLE_WIDTH = 200
+const SPEECH_BUBBLE_HEIGHT = 120
+const SPEECH_BUBBLE_RADIUS = 16
+const SPEECH_BUBBLE_TAIL_BASE_WIDTH = 40
+const SPEECH_BUBBLE_TAIL_HEIGHT = 40
+const SPEECH_BUBBLE_TAIL_OVERLAP = 10
+const SPEECH_BUBBLE_TAIL_TIP_LEAN = 10
 const SVG_GRAPHIC_SIZE = 80
 const TABLE_WIDTH = 500
 const TABLE_HEIGHT = 300
@@ -73,6 +98,14 @@ export interface Guide {
   position: number
 }
 
+interface DistanceLabel {
+  orientation: 'horizontal' | 'vertical'
+  from: number
+  to: number
+  cross: number
+  text: string
+}
+
 interface EditorState {
   canvas: FabricCanvas | null
   setCanvas: (canvas: FabricCanvas | null) => void
@@ -84,6 +117,12 @@ interface EditorState {
   addLine: () => void
   addTriangle: () => void
   addStar: () => void
+  addDiamond: () => void
+  addPentagon: () => void
+  addHexagon: () => void
+  addArrow: () => void
+  addSpeechBubble: () => void
+  addCross: () => void
   addSvgGraphic: (svgMarkup: string) => Promise<void>
   addTable: (rows: number, cols: number) => void
   addImage: (url: string) => Promise<void>
@@ -129,6 +168,7 @@ let guideLines: { vertical: number[]; horizontal: number[] } = {
   vertical: [],
   horizontal: [],
 }
+let distanceLabels: DistanceLabel[] = []
 let clipboard: Record<string, unknown>[] = []
 let nudgeHistoryTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -152,6 +192,13 @@ function deriveLayerName(obj: FabricObject): string {
   const elementKind = getElementKind(obj)
   if (elementKind === 'table') return 'Table'
   if (elementKind === 'graphic') return 'Graphic'
+  if (elementKind === 'speech-bubble') return 'Speech Bubble'
+  if (elementKind === 'star') return 'Star'
+  if (elementKind === 'diamond') return 'Diamond'
+  if (elementKind === 'pentagon') return 'Pentagon'
+  if (elementKind === 'hexagon') return 'Hexagon'
+  if (elementKind === 'arrow') return 'Arrow'
+  if (elementKind === 'cross') return 'Cross'
 
   switch (obj.type) {
     case 'rect':
@@ -162,10 +209,6 @@ function deriveLayerName(obj: FabricObject): string {
       return 'Line'
     case 'triangle':
       return 'Triangle'
-    // Polygon is only ever produced by addStar in this app, so the generic
-    // type can map straight to 'Star' without a separate tag.
-    case 'polygon':
-      return 'Star'
     case 'textbox':
     case 'i-text':
     case 'text':
@@ -189,6 +232,56 @@ function buildStarPoints(outerRadius: number, innerRadius: number): { x: number;
   return points
 }
 
+function buildRegularPolygonPoints(sides: number, radius: number): { x: number; y: number }[] {
+  const points: { x: number; y: number }[] = []
+  const angleStep = 360 / sides
+  for (let i = 0; i < sides; i++) {
+    const angle = ((i * angleStep - 90) * Math.PI) / 180
+    points.push({ x: radius * Math.cos(angle), y: radius * Math.sin(angle) })
+  }
+  return points
+}
+
+function buildArrowPoints(
+  totalLength: number,
+  shaftHeight: number,
+  headLength: number,
+  headWidth: number
+): { x: number; y: number }[] {
+  const halfLength = totalLength / 2
+  const shaftHalfHeight = shaftHeight / 2
+  const headHalfWidth = headWidth / 2
+  const shaftEndX = halfLength - headLength
+  return [
+    { x: -halfLength, y: -shaftHalfHeight },
+    { x: shaftEndX, y: -shaftHalfHeight },
+    { x: shaftEndX, y: -headHalfWidth },
+    { x: halfLength, y: 0 },
+    { x: shaftEndX, y: headHalfWidth },
+    { x: shaftEndX, y: shaftHalfHeight },
+    { x: -halfLength, y: shaftHalfHeight },
+  ]
+}
+
+function buildCrossPoints(armReach: number, barHalfThickness: number): { x: number; y: number }[] {
+  const r = armReach
+  const t = barHalfThickness
+  return [
+    { x: -t, y: -r },
+    { x: t, y: -r },
+    { x: t, y: -t },
+    { x: r, y: -t },
+    { x: r, y: t },
+    { x: t, y: t },
+    { x: t, y: r },
+    { x: -t, y: r },
+    { x: -t, y: t },
+    { x: -r, y: t },
+    { x: -r, y: -t },
+    { x: -t, y: -t },
+  ]
+}
+
 function buildLayerInfo(obj: FabricObject): LayerInfo {
   return {
     id: getObjectId(obj) ?? '',
@@ -200,7 +293,20 @@ function buildLayerInfo(obj: FabricObject): LayerInfo {
 }
 
 function computeLayers(canvas: FabricCanvas): LayerInfo[] {
-  return canvas.getObjects().map(buildLayerInfo)
+  const infos = canvas.getObjects().map(buildLayerInfo)
+
+  const countByName = new Map<string, number>()
+  for (const info of infos) {
+    countByName.set(info.name, (countByName.get(info.name) ?? 0) + 1)
+  }
+
+  const seenByName = new Map<string, number>()
+  return infos.map((info) => {
+    if ((countByName.get(info.name) ?? 0) <= 1) return info
+    const index = (seenByName.get(info.name) ?? 0) + 1
+    seenByName.set(info.name, index)
+    return { ...info, name: `${info.name} ${index}` }
+  })
 }
 
 function lightenColor(hex: string, amount: number): string {
@@ -385,7 +491,99 @@ function applySnapping(canvas: FabricCanvas, target: FabricObject, guides: Guide
   }
 
   guideLines = nextGuides
+  distanceLabels = computeDistanceLabels(canvas, target)
   canvas.requestRenderAll()
+}
+
+interface NearestNeighbor {
+  gap: number
+  from: number
+  to: number
+  overlapFrom: number
+  overlapTo: number
+}
+
+function considerNeighbor(
+  current: NearestNeighbor | null,
+  gap: number,
+  from: number,
+  to: number,
+  overlapFrom: number,
+  overlapTo: number
+): NearestNeighbor {
+  if (current && current.gap <= gap) return current
+  return { gap, from, to, overlapFrom, overlapTo }
+}
+
+// Figma only draws a spacing measurement between two shapes that face each
+// other cleanly - a horizontal gap needs some vertical overlap between the
+// pair (otherwise "the gap" isn't a single well-defined number), and vice
+// versa. Within each of the 4 directions we keep only the nearest neighbor,
+// both to match Figma's behavior and to keep the overlay readable when many
+// objects are on the canvas.
+function computeDistanceLabels(canvas: FabricCanvas, target: FabricObject): DistanceLabel[] {
+  const targetEdges = getEdges(target.getBoundingRect())
+
+  let nearestLeft: NearestNeighbor | null = null
+  let nearestRight: NearestNeighbor | null = null
+  let nearestAbove: NearestNeighbor | null = null
+  let nearestBelow: NearestNeighbor | null = null
+
+  for (const obj of canvas.getObjects()) {
+    if (obj === target) continue
+    if (obj.group === target) continue
+    const edges = getEdges(obj.getBoundingRect())
+
+    const vOverlapFrom = Math.max(targetEdges.top, edges.top)
+    const vOverlapTo = Math.min(targetEdges.bottom, edges.bottom)
+    if (vOverlapTo > vOverlapFrom) {
+      if (edges.right <= targetEdges.left) {
+        const gap = targetEdges.left - edges.right
+        nearestLeft = considerNeighbor(nearestLeft, gap, edges.right, targetEdges.left, vOverlapFrom, vOverlapTo)
+      } else if (targetEdges.right <= edges.left) {
+        const gap = edges.left - targetEdges.right
+        nearestRight = considerNeighbor(nearestRight, gap, targetEdges.right, edges.left, vOverlapFrom, vOverlapTo)
+      }
+    }
+
+    const hOverlapFrom = Math.max(targetEdges.left, edges.left)
+    const hOverlapTo = Math.min(targetEdges.right, edges.right)
+    if (hOverlapTo > hOverlapFrom) {
+      if (edges.bottom <= targetEdges.top) {
+        const gap = targetEdges.top - edges.bottom
+        nearestAbove = considerNeighbor(nearestAbove, gap, edges.bottom, targetEdges.top, hOverlapFrom, hOverlapTo)
+      } else if (targetEdges.bottom <= edges.top) {
+        const gap = edges.top - targetEdges.bottom
+        nearestBelow = considerNeighbor(nearestBelow, gap, targetEdges.bottom, edges.top, hOverlapFrom, hOverlapTo)
+      }
+    }
+  }
+
+  const labels: DistanceLabel[] = []
+
+  for (const neighbor of [nearestLeft, nearestRight]) {
+    if (!neighbor || neighbor.gap > DISTANCE_LABEL_MAX_GAP_PX) continue
+    labels.push({
+      orientation: 'horizontal',
+      from: neighbor.from,
+      to: neighbor.to,
+      cross: (neighbor.overlapFrom + neighbor.overlapTo) / 2,
+      text: String(Math.round(neighbor.gap)),
+    })
+  }
+
+  for (const neighbor of [nearestAbove, nearestBelow]) {
+    if (!neighbor || neighbor.gap > DISTANCE_LABEL_MAX_GAP_PX) continue
+    labels.push({
+      orientation: 'vertical',
+      from: neighbor.from,
+      to: neighbor.to,
+      cross: (neighbor.overlapFrom + neighbor.overlapTo) / 2,
+      text: String(Math.round(neighbor.gap)),
+    })
+  }
+
+  return labels
 }
 
 function computeExportMultiplier(canvas: FabricCanvas, multiplier: number): number {
@@ -416,9 +614,12 @@ async function dataURLToArrayBuffer(dataUrl: string): Promise<ArrayBuffer> {
   return response.arrayBuffer()
 }
 
-function clearGuides(canvas: FabricCanvas) {
-  if (guideLines.vertical.length === 0 && guideLines.horizontal.length === 0) return
+function clearSnapOverlays(canvas: FabricCanvas) {
+  if (guideLines.vertical.length === 0 && guideLines.horizontal.length === 0 && distanceLabels.length === 0) {
+    return
+  }
   guideLines = { vertical: [], horizontal: [] }
+  distanceLabels = []
   canvas.requestRenderAll()
 }
 
@@ -446,6 +647,66 @@ function drawGuides(canvas: FabricCanvas, ctx: CanvasRenderingContext2D) {
     ctx.moveTo(bounds.tl.x, y)
     ctx.lineTo(bounds.tr.x, y)
     ctx.stroke()
+  }
+
+  ctx.restore()
+}
+
+function drawDistanceLabels(canvas: FabricCanvas, ctx: CanvasRenderingContext2D) {
+  if (distanceLabels.length === 0) return
+
+  const zoom = canvas.getZoom() || 1
+  const v = canvas.viewportTransform
+  const tick = DISTANCE_TICK_LENGTH / zoom
+  const fontPx = DISTANCE_LABEL_FONT_PX / zoom
+  const padX = DISTANCE_LABEL_PAD_X / zoom
+  const padY = DISTANCE_LABEL_PAD_Y / zoom
+  const radius = DISTANCE_LABEL_RADIUS / zoom
+
+  ctx.save()
+  ctx.transform(v[0], v[1], v[2], v[3], v[4], v[5])
+  ctx.lineWidth = 1 / zoom
+  ctx.strokeStyle = GUIDE_COLOR
+  ctx.setLineDash([])
+
+  for (const label of distanceLabels) {
+    ctx.beginPath()
+    if (label.orientation === 'horizontal') {
+      ctx.moveTo(label.from, label.cross)
+      ctx.lineTo(label.to, label.cross)
+      ctx.moveTo(label.from, label.cross - tick / 2)
+      ctx.lineTo(label.from, label.cross + tick / 2)
+      ctx.moveTo(label.to, label.cross - tick / 2)
+      ctx.lineTo(label.to, label.cross + tick / 2)
+    } else {
+      ctx.moveTo(label.cross, label.from)
+      ctx.lineTo(label.cross, label.to)
+      ctx.moveTo(label.cross - tick / 2, label.from)
+      ctx.lineTo(label.cross + tick / 2, label.from)
+      ctx.moveTo(label.cross - tick / 2, label.to)
+      ctx.lineTo(label.cross + tick / 2, label.to)
+    }
+    ctx.stroke()
+  }
+
+  ctx.font = `${fontPx}px sans-serif`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+
+  for (const label of distanceLabels) {
+    const midX = label.orientation === 'horizontal' ? (label.from + label.to) / 2 : label.cross
+    const midY = label.orientation === 'horizontal' ? label.cross : (label.from + label.to) / 2
+    const textWidth = ctx.measureText(label.text).width
+    const pillW = textWidth + padX * 2
+    const pillH = fontPx + padY * 2
+
+    ctx.fillStyle = GUIDE_COLOR
+    ctx.beginPath()
+    ctx.roundRect(midX - pillW / 2, midY - pillH / 2, pillW, pillH, radius)
+    ctx.fill()
+
+    ctx.fillStyle = '#FFFFFF'
+    ctx.fillText(label.text, midX, midY + 0.5 / zoom)
   }
 
   ctx.restore()
@@ -524,10 +785,10 @@ export const useEditorStore = create<EditorState>((set, get) => {
       },
       'object:modified': () => {
         pushHistory(canvas)
-        clearGuides(canvas)
+        clearSnapOverlays(canvas)
       },
       'object:moving': (e) => applySnapping(canvas, e.target, get().guides),
-      'mouse:up': () => clearGuides(canvas),
+      'mouse:up': () => clearSnapOverlays(canvas),
       'after:render': ({ ctx }) => {
         // toCanvasElement (used by every export path) renders onto a fresh
         // offscreen canvas but still fires this same canvas instance's
@@ -536,6 +797,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         // exported images.
         if (ctx !== canvas.getContext()) return
         drawGuides(canvas, ctx)
+        drawDistanceLabels(canvas, ctx)
         drawPlacedGuides(canvas, ctx, get().guides)
       },
       'selection:created': () => refreshSelection(canvas),
@@ -583,6 +845,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       isRestoring = false
       isBatchingHistory = false
       guideLines = { vertical: [], horizontal: [] }
+      distanceLabels = []
 
       if (canvas) {
         detachListeners = attachCanvasListeners(canvas)
@@ -702,11 +965,139 @@ export const useEditorStore = create<EditorState>((set, get) => {
         fill: DEFAULT_FILL_COLOR,
         selectable: true,
       })
+      star.set('elementKind', 'star')
       assignId(star)
 
       canvas.viewportCenterObject(star)
       canvas.add(star)
       canvas.setActiveObject(star)
+      canvas.requestRenderAll()
+    },
+
+    addDiamond: () => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const points = buildRegularPolygonPoints(4, DIAMOND_RADIUS)
+      const diamond = new Polygon(points, {
+        fill: DEFAULT_FILL_COLOR,
+        selectable: true,
+      })
+      diamond.set('elementKind', 'diamond')
+      assignId(diamond)
+
+      canvas.viewportCenterObject(diamond)
+      canvas.add(diamond)
+      canvas.setActiveObject(diamond)
+      canvas.requestRenderAll()
+    },
+
+    addPentagon: () => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const points = buildRegularPolygonPoints(5, REGULAR_POLYGON_RADIUS)
+      const pentagon = new Polygon(points, {
+        fill: DEFAULT_FILL_COLOR,
+        selectable: true,
+      })
+      pentagon.set('elementKind', 'pentagon')
+      assignId(pentagon)
+
+      canvas.viewportCenterObject(pentagon)
+      canvas.add(pentagon)
+      canvas.setActiveObject(pentagon)
+      canvas.requestRenderAll()
+    },
+
+    addHexagon: () => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const points = buildRegularPolygonPoints(6, REGULAR_POLYGON_RADIUS)
+      const hexagon = new Polygon(points, {
+        fill: DEFAULT_FILL_COLOR,
+        selectable: true,
+      })
+      hexagon.set('elementKind', 'hexagon')
+      assignId(hexagon)
+
+      canvas.viewportCenterObject(hexagon)
+      canvas.add(hexagon)
+      canvas.setActiveObject(hexagon)
+      canvas.requestRenderAll()
+    },
+
+    addArrow: () => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const points = buildArrowPoints(ARROW_TOTAL_LENGTH, ARROW_SHAFT_HEIGHT, ARROW_HEAD_LENGTH, ARROW_HEAD_WIDTH)
+      const arrow = new Polygon(points, {
+        fill: DEFAULT_FILL_COLOR,
+        selectable: true,
+      })
+      arrow.set('elementKind', 'arrow')
+      assignId(arrow)
+
+      canvas.viewportCenterObject(arrow)
+      canvas.add(arrow)
+      canvas.setActiveObject(arrow)
+      canvas.requestRenderAll()
+    },
+
+    addSpeechBubble: () => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const bubble = new Rect({
+        width: SPEECH_BUBBLE_WIDTH,
+        height: SPEECH_BUBBLE_HEIGHT,
+        rx: SPEECH_BUBBLE_RADIUS,
+        ry: SPEECH_BUBBLE_RADIUS,
+        fill: DEFAULT_FILL_COLOR,
+      })
+
+      // Rect's left/top default to its center (fabric's default origin is
+      // 'center'), so the bubble sits centered on the group's local origin -
+      // the tail below is authored in that same frame, anchored off the
+      // bubble's known half-height rather than an assumed top-left corner.
+      const tailBaseY = SPEECH_BUBBLE_HEIGHT / 2 - SPEECH_BUBBLE_TAIL_OVERLAP
+      const tailCenterX = -SPEECH_BUBBLE_WIDTH / 4
+      const tail = new Polygon(
+        [
+          { x: tailCenterX - SPEECH_BUBBLE_TAIL_BASE_WIDTH / 2, y: tailBaseY },
+          { x: tailCenterX + SPEECH_BUBBLE_TAIL_BASE_WIDTH / 2, y: tailBaseY },
+          { x: tailCenterX - SPEECH_BUBBLE_TAIL_TIP_LEAN, y: tailBaseY + SPEECH_BUBBLE_TAIL_HEIGHT },
+        ],
+        { fill: DEFAULT_FILL_COLOR }
+      )
+
+      const speechBubble = new Group([bubble, tail])
+      speechBubble.set('elementKind', 'speech-bubble')
+      assignId(speechBubble)
+
+      canvas.viewportCenterObject(speechBubble)
+      canvas.add(speechBubble)
+      canvas.setActiveObject(speechBubble)
+      canvas.requestRenderAll()
+    },
+
+    addCross: () => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const points = buildCrossPoints(CROSS_ARM_REACH, CROSS_BAR_THICKNESS / 2)
+      const cross = new Polygon(points, {
+        fill: DEFAULT_FILL_COLOR,
+        selectable: true,
+      })
+      cross.set('elementKind', 'cross')
+      assignId(cross)
+
+      canvas.viewportCenterObject(cross)
+      canvas.add(cross)
+      canvas.setActiveObject(cross)
       canvas.requestRenderAll()
     },
 
