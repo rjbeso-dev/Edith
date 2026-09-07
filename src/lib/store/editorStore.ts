@@ -75,6 +75,7 @@ interface EditorState {
   exportPNG: (opts?: { transparent?: boolean; multiplier?: number }) => Promise<string>
   exportJPG: (opts?: { quality?: number; multiplier?: number }) => Promise<string>
   exportPDF: () => Promise<Blob>
+  commitImageEdit: (mutate: () => void | Promise<void>) => Promise<void>
 }
 
 let undoStack: string[] = []
@@ -743,6 +744,22 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const pdfBytes = await pdfDoc.save()
       // pdf-lib's Uint8Array is typed over ArrayBufferLike, which TS's BlobPart (ArrayBuffer-only) rejects; the bytes are a real ArrayBuffer at runtime.
       return new Blob([pdfBytes as BlobPart], { type: 'application/pdf' })
+    },
+
+    commitImageEdit: async (mutate) => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      isBatchingHistory = true
+      try {
+        await mutate()
+      } finally {
+        isBatchingHistory = false
+      }
+      pushHistory(canvas)
+      refreshLayers(canvas)
+      refreshSelection(canvas)
+      canvas.requestRenderAll()
     },
   }
 })
