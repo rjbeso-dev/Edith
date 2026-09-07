@@ -5,6 +5,8 @@ import {
   Textbox,
   Circle,
   Line,
+  Triangle,
+  Polygon,
   FabricObject,
   FabricImage,
   Group,
@@ -12,10 +14,12 @@ import {
   Gradient,
   Shadow,
   Color,
+  loadSVGFromString,
+  util,
 } from 'fabric'
 import { PDFDocument } from 'pdf-lib'
 
-FabricObject.customProperties = ['id']
+FabricObject.customProperties = ['id', 'elementKind']
 
 const MAX_HISTORY = 50
 const SNAP_PX = 8
@@ -24,6 +28,12 @@ export const PLACED_GUIDE_COLOR = '#00C4CC'
 const IMAGE_MAX_SIZE_RATIO = 0.6
 const DEFAULT_FILL_COLOR = '#4F46E5'
 const GRADIENT_LIGHTEN_AMOUNT = 0.4
+const STAR_OUTER_RADIUS = 90
+const STAR_INNER_RADIUS_RATIO = 0.4
+const SVG_GRAPHIC_SIZE = 80
+const TABLE_WIDTH = 500
+const TABLE_HEIGHT = 300
+const TABLE_STROKE_COLOR = '#CBD5E1'
 
 export interface SelectedObjectSnapshot {
   id: string
@@ -69,6 +79,10 @@ interface EditorState {
   addRectangle: () => void
   addCircle: () => void
   addLine: () => void
+  addTriangle: () => void
+  addStar: () => void
+  addSvgGraphic: (svgMarkup: string) => Promise<void>
+  addTable: (rows: number, cols: number) => void
   addImage: (url: string) => Promise<void>
   undo: () => void
   redo: () => void
@@ -112,6 +126,10 @@ function getObjectId(obj: FabricObject): string | undefined {
   return (obj as unknown as { id?: string }).id
 }
 
+function getElementKind(obj: FabricObject): string | undefined {
+  return (obj as unknown as { elementKind?: string }).elementKind
+}
+
 function findObjectById(canvas: FabricCanvas, id: string): FabricObject | undefined {
   return canvas.getObjects().find((obj) => getObjectId(obj) === id)
 }
@@ -121,6 +139,10 @@ function assignId(obj: FabricObject): void {
 }
 
 function deriveLayerName(obj: FabricObject): string {
+  const elementKind = getElementKind(obj)
+  if (elementKind === 'table') return 'Table'
+  if (elementKind === 'graphic') return 'Graphic'
+
   switch (obj.type) {
     case 'rect':
       return 'Rectangle'
@@ -128,6 +150,12 @@ function deriveLayerName(obj: FabricObject): string {
       return 'Circle'
     case 'line':
       return 'Line'
+    case 'triangle':
+      return 'Triangle'
+    // Polygon is only ever produced by addStar in this app, so the generic
+    // type can map straight to 'Star' without a separate tag.
+    case 'polygon':
+      return 'Star'
     case 'textbox':
     case 'i-text':
     case 'text':
@@ -139,6 +167,16 @@ function deriveLayerName(obj: FabricObject): string {
     default:
       return obj.type ? obj.type.charAt(0).toUpperCase() + obj.type.slice(1) : 'Object'
   }
+}
+
+function buildStarPoints(outerRadius: number, innerRadius: number): { x: number; y: number }[] {
+  const points: { x: number; y: number }[] = []
+  for (let i = 0; i < 10; i++) {
+    const radius = i % 2 === 0 ? outerRadius : innerRadius
+    const angle = ((i * 36 - 90) * Math.PI) / 180
+    points.push({ x: radius * Math.cos(angle), y: radius * Math.sin(angle) })
+  }
+  return points
 }
 
 function buildLayerInfo(obj: FabricObject): LayerInfo {
@@ -619,6 +657,102 @@ export const useEditorStore = create<EditorState>((set, get) => {
       canvas.viewportCenterObject(line)
       canvas.add(line)
       canvas.setActiveObject(line)
+      canvas.requestRenderAll()
+    },
+
+    addTriangle: () => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const triangle = new Triangle({
+        width: 150,
+        height: 150,
+        fill: DEFAULT_FILL_COLOR,
+        selectable: true,
+      })
+      assignId(triangle)
+
+      canvas.viewportCenterObject(triangle)
+      canvas.add(triangle)
+      canvas.setActiveObject(triangle)
+      canvas.requestRenderAll()
+    },
+
+    addStar: () => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const points = buildStarPoints(STAR_OUTER_RADIUS, STAR_OUTER_RADIUS * STAR_INNER_RADIUS_RATIO)
+      const star = new Polygon(points, {
+        fill: DEFAULT_FILL_COLOR,
+        selectable: true,
+      })
+      assignId(star)
+
+      canvas.viewportCenterObject(star)
+      canvas.add(star)
+      canvas.setActiveObject(star)
+      canvas.requestRenderAll()
+    },
+
+    addSvgGraphic: async (svgMarkup) => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const { objects } = await loadSVGFromString(svgMarkup)
+      const parsedObjects = objects.filter((obj): obj is FabricObject => obj !== null)
+      if (parsedObjects.length === 0) return
+
+      // lucide icons use stroke="currentColor" with no fill, which fabric
+      // parses as a literal 'currentColor' string that resolves to nothing
+      // on a canvas - swap it for a concrete color post-parse.
+      parsedObjects.forEach((obj) => obj.set('stroke', DEFAULT_FILL_COLOR))
+
+      const graphic = util.groupSVGElements(parsedObjects)
+      graphic.set('elementKind', 'graphic')
+      assignId(graphic)
+
+      const longestSide = Math.max(graphic.width || 1, graphic.height || 1)
+      graphic.scale(SVG_GRAPHIC_SIZE / longestSide)
+
+      canvas.viewportCenterObject(graphic)
+      canvas.add(graphic)
+      canvas.setActiveObject(graphic)
+      canvas.requestRenderAll()
+    },
+
+    addTable: (rows, cols) => {
+      const canvas = get().canvas
+      if (!canvas) return
+      if (rows < 1 || cols < 1) return
+
+      const cellWidth = TABLE_WIDTH / cols
+      const cellHeight = TABLE_HEIGHT / rows
+      const cells: Rect[] = []
+
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          cells.push(
+            new Rect({
+              left: col * cellWidth,
+              top: row * cellHeight,
+              width: cellWidth,
+              height: cellHeight,
+              fill: 'transparent',
+              stroke: TABLE_STROKE_COLOR,
+              strokeWidth: 1,
+            })
+          )
+        }
+      }
+
+      const table = new Group(cells)
+      table.set('elementKind', 'table')
+      assignId(table)
+
+      canvas.viewportCenterObject(table)
+      canvas.add(table)
+      canvas.setActiveObject(table)
       canvas.requestRenderAll()
     },
 
