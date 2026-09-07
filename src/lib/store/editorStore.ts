@@ -80,8 +80,17 @@ export interface SelectedObjectSnapshot {
   fontStyle?: string
   textAlign?: string
   underline?: boolean
+  linethrough?: boolean
   charSpacing?: number
   lineHeight?: number
+}
+
+export interface TextComboLine {
+  text: string
+  fontFamily: string
+  fontWeight: string | number
+  fontSize: number
+  fill: string
 }
 
 export interface LayerInfo {
@@ -112,6 +121,7 @@ interface EditorState {
   canvasSize: { width: number; height: number }
   setCanvasSize: (width: number, height: number) => void
   addText: () => void
+  addTextCombo: (lines: TextComboLine[]) => void
   addRectangle: () => void
   addCircle: () => void
   addLine: () => void
@@ -147,6 +157,12 @@ interface EditorState {
   reorderLayer: (id: string, toIndex: number) => void
   groupSelected: () => void
   ungroupSelected: () => void
+  bringForward: () => void
+  sendBackward: () => void
+  bringToFront: () => void
+  sendToBack: () => void
+  setTextCase: (mode: 'uppercase' | 'lowercase' | 'capitalize') => void
+  toggleBulletList: () => void
   guides: Guide[]
   addGuide: (orientation: 'horizontal' | 'vertical', position: number) => void
   updateGuidePosition: (id: string, position: number) => void
@@ -199,6 +215,7 @@ function deriveLayerName(obj: FabricObject): string {
   if (elementKind === 'hexagon') return 'Hexagon'
   if (elementKind === 'arrow') return 'Arrow'
   if (elementKind === 'cross') return 'Cross'
+  if (elementKind === 'text-combo') return 'Text combo'
 
   switch (obj.type) {
     case 'rect':
@@ -220,6 +237,31 @@ function deriveLayerName(obj: FabricObject): string {
     default:
       return obj.type ? obj.type.charAt(0).toUpperCase() + obj.type.slice(1) : 'Object'
   }
+}
+
+let measureCtx: CanvasRenderingContext2D | null = null
+
+function measureTextWidth(text: string, fontFamily: string, fontWeight: string | number, fontSize: number): number {
+  if (!measureCtx) {
+    measureCtx = document.createElement('canvas').getContext('2d')
+  }
+  if (!measureCtx) return text.length * fontSize * 0.6
+  measureCtx.font = `${fontWeight} ${fontSize}px "${fontFamily}"`
+  return measureCtx.measureText(text).width
+}
+
+function growTextboxToFit(
+  obj: FabricObject & { text?: string; fontFamily?: string; fontWeight?: string | number; fontSize?: number; width?: number },
+  nextText: string
+): void {
+  const fontFamily = obj.fontFamily ?? 'Arial'
+  const fontWeight = obj.fontWeight ?? 'normal'
+  const fontSize = obj.fontSize ?? 20
+  const widestLine = Math.max(
+    ...nextText.split('\n').map((line) => measureTextWidth(line, fontFamily, fontWeight, fontSize))
+  )
+  const nextWidth = Math.max(obj.width ?? 0, widestLine + 12)
+  obj.set({ text: nextText, width: nextWidth })
 }
 
 function buildStarPoints(outerRadius: number, innerRadius: number): { x: number; y: number }[] {
@@ -404,6 +446,7 @@ function buildSelectedSnapshot(obj: FabricObject): SelectedObjectSnapshot {
   if (typeof raw.fontStyle === 'string') snapshot.fontStyle = raw.fontStyle
   if (typeof raw.textAlign === 'string') snapshot.textAlign = raw.textAlign
   if (typeof raw.underline === 'boolean') snapshot.underline = raw.underline
+  if (typeof raw.linethrough === 'boolean') snapshot.linethrough = raw.linethrough
   if (typeof raw.charSpacing === 'number') snapshot.charSpacing = raw.charSpacing
   if (typeof raw.lineHeight === 'number') snapshot.lineHeight = raw.lineHeight
 
@@ -881,6 +924,42 @@ export const useEditorStore = create<EditorState>((set, get) => {
       canvas.viewportCenterObject(textbox)
       canvas.add(textbox)
       canvas.setActiveObject(textbox)
+      canvas.requestRenderAll()
+    },
+
+    addTextCombo: (lines) => {
+      const canvas = get().canvas
+      if (!canvas || lines.length === 0) return
+
+      const boxes = lines.map((line) => {
+        const width = measureTextWidth(line.text, line.fontFamily, line.fontWeight, line.fontSize) + 4
+        return new Textbox(line.text, {
+          fontFamily: line.fontFamily,
+          fontWeight: line.fontWeight,
+          fontSize: line.fontSize,
+          fill: line.fill,
+          width,
+          textAlign: 'center',
+          editable: true,
+          splitByGrapheme: false,
+        })
+      })
+
+      const heights = boxes.map((box) => box.height || box.fontSize * 1.16)
+      const totalHeight = heights.reduce((sum, h) => sum + h, 0)
+      let cursorTop = -totalHeight / 2
+      boxes.forEach((box, index) => {
+        box.set({ left: 0, top: cursorTop + heights[index] / 2, originX: 'center', originY: 'center' })
+        cursorTop += heights[index]
+      })
+
+      const combo = new Group(boxes)
+      combo.set('elementKind', 'text-combo')
+      assignId(combo)
+
+      canvas.viewportCenterObject(combo)
+      canvas.add(combo)
+      canvas.setActiveObject(combo)
       canvas.requestRenderAll()
     },
 
@@ -1510,6 +1589,90 @@ export const useEditorStore = create<EditorState>((set, get) => {
         }
       })
       canvas.requestRenderAll()
+    },
+
+    bringForward: () => {
+      const canvas = get().canvas
+      const activeObject = canvas?.getActiveObject()
+      if (!canvas || !activeObject) return
+
+      canvas.bringObjectForward(activeObject)
+      canvas.requestRenderAll()
+      pushHistory(canvas)
+      refreshLayers(canvas)
+    },
+
+    sendBackward: () => {
+      const canvas = get().canvas
+      const activeObject = canvas?.getActiveObject()
+      if (!canvas || !activeObject) return
+
+      canvas.sendObjectBackwards(activeObject)
+      canvas.requestRenderAll()
+      pushHistory(canvas)
+      refreshLayers(canvas)
+    },
+
+    bringToFront: () => {
+      const canvas = get().canvas
+      const activeObject = canvas?.getActiveObject()
+      if (!canvas || !activeObject) return
+
+      canvas.bringObjectToFront(activeObject)
+      canvas.requestRenderAll()
+      pushHistory(canvas)
+      refreshLayers(canvas)
+    },
+
+    sendToBack: () => {
+      const canvas = get().canvas
+      const activeObject = canvas?.getActiveObject()
+      if (!canvas || !activeObject) return
+
+      canvas.sendObjectToBack(activeObject)
+      canvas.requestRenderAll()
+      pushHistory(canvas)
+      refreshLayers(canvas)
+    },
+
+    setTextCase: (mode) => {
+      const canvas = get().canvas
+      const activeObject = canvas?.getActiveObject() as
+        | (FabricObject & { text?: string; fontFamily?: string; fontWeight?: string | number; fontSize?: number })
+        | undefined
+      if (!canvas || !activeObject || typeof activeObject.text !== 'string') return
+
+      const current = activeObject.text
+      const next =
+        mode === 'uppercase'
+          ? current.toUpperCase()
+          : mode === 'lowercase'
+            ? current.toLowerCase()
+            : current.replace(/\w\S*/g, (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+
+      growTextboxToFit(activeObject, next)
+      canvas.requestRenderAll()
+      pushHistory(canvas)
+      set({ selected: buildSelectedSnapshot(activeObject) })
+    },
+
+    toggleBulletList: () => {
+      const canvas = get().canvas
+      const activeObject = canvas?.getActiveObject() as
+        | (FabricObject & { text?: string; fontFamily?: string; fontWeight?: string | number; fontSize?: number })
+        | undefined
+      if (!canvas || !activeObject || typeof activeObject.text !== 'string') return
+
+      const lines = activeObject.text.split('\n')
+      const isBulleted = lines.every((line) => line.startsWith('• ') || line.trim() === '')
+      const nextLines = isBulleted
+        ? lines.map((line) => (line.startsWith('• ') ? line.slice(2) : line))
+        : lines.map((line) => (line.trim() === '' ? line : `• ${line}`))
+
+      growTextboxToFit(activeObject, nextLines.join('\n'))
+      canvas.requestRenderAll()
+      pushHistory(canvas)
+      set({ selected: buildSelectedSnapshot(activeObject) })
     },
 
     addGuide: (orientation, position) => {

@@ -47,11 +47,14 @@ const TABLE_SIZES: { rows: number; cols: number; label: string }[] = [
   { rows: 2, cols: 4, label: "2 x 4" },
 ];
 
+type ShapeSection = "Lines" | "Basic shapes" | "Polygons" | "Stars" | "Arrows" | "Callouts";
+
 interface SearchableItem {
   id: string;
   label: string;
   icon: LucideIcon;
   swatch: string;
+  section?: ShapeSection;
   action:
     | "addRectangle"
     | "addCircle"
@@ -69,20 +72,22 @@ interface SearchableItem {
 }
 
 const SEARCHABLE_ITEMS: SearchableItem[] = [
-  { id: "rectangle", label: "Rectangle", icon: Square, swatch: "bg-violet-100 text-violet-600", action: "addRectangle" },
-  { id: "circle", label: "Circle", icon: Circle, swatch: "bg-violet-100 text-violet-600", action: "addCircle" },
-  { id: "triangle", label: "Triangle", icon: Triangle, swatch: "bg-violet-100 text-violet-600", action: "addTriangle" },
-  { id: "star", label: "Star", icon: Star, swatch: "bg-violet-100 text-violet-600", action: "addStar" },
-  { id: "diamond", label: "Diamond", icon: Diamond, swatch: "bg-violet-100 text-violet-600", action: "addDiamond" },
-  { id: "pentagon", label: "Pentagon", icon: Pentagon, swatch: "bg-violet-100 text-violet-600", action: "addPentagon" },
-  { id: "hexagon", label: "Hexagon", icon: Hexagon, swatch: "bg-violet-100 text-violet-600", action: "addHexagon" },
-  { id: "arrow", label: "Arrow", icon: ArrowRight, swatch: "bg-violet-100 text-violet-600", action: "addArrow" },
-  { id: "speech-bubble", label: "Speech bubble", icon: MessageSquare, swatch: "bg-violet-100 text-violet-600", action: "addSpeechBubble" },
-  { id: "cross", label: "Cross", icon: Plus, swatch: "bg-violet-100 text-violet-600", action: "addCross" },
-  { id: "line", label: "Line", icon: Minus, swatch: "bg-violet-100 text-violet-600", action: "addLine" },
+  { id: "line", label: "Line", icon: Minus, swatch: "bg-violet-100 text-violet-600", section: "Lines", action: "addLine" },
+  { id: "rectangle", label: "Rectangle", icon: Square, swatch: "bg-violet-100 text-violet-600", section: "Basic shapes", action: "addRectangle" },
+  { id: "circle", label: "Circle", icon: Circle, swatch: "bg-violet-100 text-violet-600", section: "Basic shapes", action: "addCircle" },
+  { id: "triangle", label: "Triangle", icon: Triangle, swatch: "bg-violet-100 text-violet-600", section: "Basic shapes", action: "addTriangle" },
+  { id: "diamond", label: "Diamond", icon: Diamond, swatch: "bg-violet-100 text-violet-600", section: "Polygons", action: "addDiamond" },
+  { id: "pentagon", label: "Pentagon", icon: Pentagon, swatch: "bg-violet-100 text-violet-600", section: "Polygons", action: "addPentagon" },
+  { id: "hexagon", label: "Hexagon", icon: Hexagon, swatch: "bg-violet-100 text-violet-600", section: "Polygons", action: "addHexagon" },
+  { id: "star", label: "Star", icon: Star, swatch: "bg-violet-100 text-violet-600", section: "Stars", action: "addStar" },
+  { id: "arrow", label: "Arrow", icon: ArrowRight, swatch: "bg-violet-100 text-violet-600", section: "Arrows", action: "addArrow" },
+  { id: "speech-bubble", label: "Speech bubble", icon: MessageSquare, swatch: "bg-violet-100 text-violet-600", section: "Callouts", action: "addSpeechBubble" },
+  { id: "cross", label: "Cross", icon: Plus, swatch: "bg-violet-100 text-violet-600", section: "Callouts", action: "addCross" },
   { id: "stock", label: "Stock photos", icon: Sparkles, swatch: "bg-fuchsia-100 text-fuchsia-600", action: "openStock" },
   { id: "qrcode", label: "QR code", icon: QrCode, swatch: "bg-indigo-100 text-indigo-600", action: "openQrCode" },
 ];
+
+const SHAPE_SECTION_ORDER: ShapeSection[] = ["Lines", "Basic shapes", "Polygons", "Stars", "Arrows", "Callouts"];
 
 interface ElementsPanelProps {
   onClose: () => void;
@@ -118,6 +123,12 @@ export default function ElementsPanel({ onClose, onOpenStock, onOpenQrCode }: El
     if (!trimmed) return [];
     return GRAPHIC_ICONS.filter((icon) => icon.label.toLowerCase().includes(trimmed));
   }, [query]);
+  const shapeSections = useMemo(() => {
+    return SHAPE_SECTION_ORDER.map((section) => ({
+      section,
+      items: SEARCHABLE_ITEMS.filter((item) => item.section === section),
+    })).filter((group) => group.items.length > 0);
+  }, []);
 
   const handleSelectCategory = (id: Category["id"]) => {
     if (id === "stock") {
@@ -279,73 +290,28 @@ export default function ElementsPanel({ onClose, onOpenStock, onOpenQrCode }: El
             )}
 
             {activeCategory === "shapes" && (
-              <div className="grid grid-cols-3 gap-3">
-                <button type="button" onClick={addRectangle} className={shapeButtonClass}>
-                  <div className={swatchClass}>
-                    <Square className="h-6 w-6" />
+              <div className="flex flex-col gap-5">
+                {shapeSections.map(({ section, items }) => (
+                  <div key={section}>
+                    <h3 className="mb-2 text-xs font-semibold text-slate-500">{section}</h3>
+                    <div className="grid grid-cols-3 gap-3">
+                      {items.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => handleSearchItem(item)}
+                          title={item.label}
+                          className={shapeButtonClass}
+                        >
+                          <div className={swatchClass}>
+                            <item.icon className="h-6 w-6" />
+                          </div>
+                          <span className="text-xs font-medium text-slate-700">{item.label}</span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <span className="text-xs font-medium text-slate-700">Rectangle</span>
-                </button>
-                <button type="button" onClick={addCircle} className={shapeButtonClass}>
-                  <div className={swatchClass}>
-                    <Circle className="h-6 w-6" />
-                  </div>
-                  <span className="text-xs font-medium text-slate-700">Circle</span>
-                </button>
-                <button type="button" onClick={addTriangle} className={shapeButtonClass}>
-                  <div className={swatchClass}>
-                    <Triangle className="h-6 w-6" />
-                  </div>
-                  <span className="text-xs font-medium text-slate-700">Triangle</span>
-                </button>
-                <button type="button" onClick={addDiamond} className={shapeButtonClass}>
-                  <div className={swatchClass}>
-                    <Diamond className="h-6 w-6" />
-                  </div>
-                  <span className="text-xs font-medium text-slate-700">Diamond</span>
-                </button>
-                <button type="button" onClick={addPentagon} className={shapeButtonClass}>
-                  <div className={swatchClass}>
-                    <Pentagon className="h-6 w-6" />
-                  </div>
-                  <span className="text-xs font-medium text-slate-700">Pentagon</span>
-                </button>
-                <button type="button" onClick={addHexagon} className={shapeButtonClass}>
-                  <div className={swatchClass}>
-                    <Hexagon className="h-6 w-6" />
-                  </div>
-                  <span className="text-xs font-medium text-slate-700">Hexagon</span>
-                </button>
-                <button type="button" onClick={addStar} className={shapeButtonClass}>
-                  <div className={swatchClass}>
-                    <Star className="h-6 w-6" />
-                  </div>
-                  <span className="text-xs font-medium text-slate-700">Star</span>
-                </button>
-                <button type="button" onClick={addArrow} className={shapeButtonClass}>
-                  <div className={swatchClass}>
-                    <ArrowRight className="h-6 w-6" />
-                  </div>
-                  <span className="text-xs font-medium text-slate-700">Arrow</span>
-                </button>
-                <button type="button" onClick={addCross} className={shapeButtonClass}>
-                  <div className={swatchClass}>
-                    <Plus className="h-6 w-6" />
-                  </div>
-                  <span className="text-xs font-medium text-slate-700">Cross</span>
-                </button>
-                <button type="button" onClick={addSpeechBubble} className={shapeButtonClass}>
-                  <div className={swatchClass}>
-                    <MessageSquare className="h-6 w-6" />
-                  </div>
-                  <span className="text-xs font-medium text-slate-700">Speech bubble</span>
-                </button>
-                <button type="button" onClick={addLine} className={shapeButtonClass}>
-                  <div className={swatchClass}>
-                    <Minus className="h-6 w-6" />
-                  </div>
-                  <span className="text-xs font-medium text-slate-700">Line</span>
-                </button>
+                ))}
               </div>
             )}
 

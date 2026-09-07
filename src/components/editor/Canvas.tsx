@@ -377,6 +377,16 @@ export default function Canvas() {
         return
       }
 
+      if (meta && key === 'g') {
+        e.preventDefault()
+        if (e.shiftKey) {
+          store.ungroupSelected()
+        } else {
+          store.groupSelected()
+        }
+        return
+      }
+
       if (e.key === 'Escape') {
         canvas.discardActiveObject()
         canvas.requestRenderAll()

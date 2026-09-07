@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, Type, X } from "lucide-react";
-import { useEditorStore } from "@/lib/store/editorStore";
+import { useEditorStore, type TextComboLine } from "@/lib/store/editorStore";
 import { GOOGLE_FONTS, loadGoogleFont } from "@/lib/fonts/googleFonts";
 
 const WEB_SAFE_FONTS = ["Arial", "Georgia", "Times New Roman", "Courier New", "Verdana"];
@@ -41,9 +41,75 @@ const PRESETS: TextPreset[] = [
   },
 ];
 
+interface FontCombo {
+  id: string;
+  lines: TextComboLine[];
+}
+
+const FONT_COMBOS: FontCombo[] = [
+  {
+    id: "join-the-team",
+    lines: [
+      { text: "JOIN OUR", fontFamily: "Oswald", fontWeight: "700", fontSize: 30, fill: "#0F172A" },
+      { text: "TEAM", fontFamily: "Oswald", fontWeight: "700", fontSize: 30, fill: "#0F172A" },
+    ],
+  },
+  {
+    id: "fire-away",
+    lines: [
+      { text: "FIRE", fontFamily: "Montserrat", fontWeight: "800", fontSize: 38, fill: "#F97316" },
+      { text: "away", fontFamily: "Poppins", fontWeight: "400", fontSize: 24, fill: "#64748B" },
+    ],
+  },
+  {
+    id: "golden-hour",
+    lines: [{ text: "GOLDEN HOUR", fontFamily: "Playfair Display", fontWeight: "700", fontSize: 30, fill: "#B45309" }],
+  },
+  {
+    id: "plush-pen",
+    lines: [{ text: "plush pen", fontFamily: "Poppins", fontWeight: "700", fontSize: 32, fill: "#EC4899" }],
+  },
+  {
+    id: "engaged",
+    lines: [
+      { text: "charlie & katie are", fontFamily: "Nunito", fontWeight: "400", fontSize: 15, fill: "#334155" },
+      { text: "engaged!", fontFamily: "Playfair Display", fontWeight: "700", fontSize: 34, fill: "#0F172A" },
+    ],
+  },
+  {
+    id: "happy-birthday",
+    lines: [
+      { text: "Happy", fontFamily: "Playfair Display", fontWeight: "400", fontSize: 22, fill: "#334155" },
+      { text: "BIRTHDAY", fontFamily: "Oswald", fontWeight: "700", fontSize: 32, fill: "#0F172A" },
+    ],
+  },
+  {
+    id: "sweet",
+    lines: [{ text: "Sweet", fontFamily: "Playfair Display", fontWeight: "700", fontSize: 38, fill: "#DB2777" }],
+  },
+  {
+    id: "welcome-little-one",
+    lines: [
+      { text: "welcome", fontFamily: "Nunito", fontWeight: "400", fontSize: 19, fill: "#334155" },
+      { text: "little one!", fontFamily: "Poppins", fontWeight: "700", fontSize: 26, fill: "#0F172A" },
+    ],
+  },
+];
+
+const FONT_COMBO_FAMILIES = Array.from(
+  new Set(FONT_COMBOS.flatMap((combo) => combo.lines.map((line) => line.fontFamily)))
+);
+
 export default function TextPanel({ onClose }: { onClose: () => void }) {
   const addText = useEditorStore((state) => state.addText);
+  const addTextCombo = useEditorStore((state) => state.addTextCombo);
   const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    FONT_COMBO_FAMILIES.forEach((family) => {
+      if (GOOGLE_FONT_SET.has(family)) loadGoogleFont(family).catch(() => {});
+    });
+  }, []);
 
   const filteredFonts = useMemo(() => {
     const trimmed = query.trim().toLowerCase();
@@ -153,6 +219,36 @@ export default function TextPanel({ onClose }: { onClose: () => void }) {
                   {preset.label}
                 </button>
               ))}
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <p className="text-xs font-medium text-slate-500">Font combinations</p>
+              <div className="grid grid-cols-2 gap-2">
+                {FONT_COMBOS.map((combo) => (
+                  <button
+                    key={combo.id}
+                    type="button"
+                    onClick={() => addTextCombo(combo.lines)}
+                    className="flex min-h-[76px] flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 px-2 py-3 text-center transition-colors hover:border-violet-300 hover:bg-violet-50"
+                  >
+                    {combo.lines.map((line, index) => (
+                      <span
+                        key={index}
+                        style={{
+                          fontFamily: `"${line.fontFamily}"`,
+                          fontWeight: line.fontWeight,
+                          color: line.fill,
+                          fontSize: Math.min(line.fontSize, 20),
+                          lineHeight: 1.15,
+                        }}
+                        className="max-w-full truncate"
+                      >
+                        {line.text}
+                      </span>
+                    ))}
+                  </button>
+                ))}
+              </div>
             </div>
           </>
         )}
