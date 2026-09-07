@@ -306,6 +306,87 @@ export default function Canvas() {
     fitToContainer(canvasSize.width, canvasSize.height)
   }, [canvasSize, fitToContainer])
 
+  useEffect(() => {
+    const isTypingTarget = (canvas: FabricCanvas): boolean => {
+      const active = document.activeElement
+      if (active) {
+        const tag = active.tagName
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return true
+        if ((active as HTMLElement).isContentEditable) return true
+      }
+      // A Textbox in edit mode swallows Backspace as text deletion, not
+      // object deletion - isEditing is the v7 signal for that (verified
+      // against IText/ITextBehavior in node_modules/fabric).
+      const activeObject = canvas.getActiveObject() as unknown as { isEditing?: boolean } | undefined
+      return !!activeObject?.isEditing
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const canvas = fabricCanvasRef.current
+      if (!canvas) return
+      if (isTypingTarget(canvas)) return
+
+      const store = useEditorStore.getState()
+      const meta = e.metaKey || e.ctrlKey
+      const key = e.key.toLowerCase()
+
+      if (e.key === 'Backspace' || e.key === 'Delete') {
+        e.preventDefault()
+        store.deleteSelected()
+        return
+      }
+
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault()
+        const step = e.shiftKey ? 10 : 1
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
+        store.nudgeSelected(dx, dy)
+        return
+      }
+
+      if (meta && key === 'z') {
+        e.preventDefault()
+        if (e.shiftKey) {
+          store.redo()
+        } else {
+          store.undo()
+        }
+        return
+      }
+
+      if (meta && key === 'y') {
+        e.preventDefault()
+        store.redo()
+        return
+      }
+
+      if (meta && key === 'c') {
+        store.copySelected()
+        return
+      }
+
+      if (meta && key === 'v') {
+        store.pasteClipboard()
+        return
+      }
+
+      if (meta && key === 'd') {
+        e.preventDefault()
+        store.duplicateSelected()
+        return
+      }
+
+      if (e.key === 'Escape') {
+        canvas.discardActiveObject()
+        canvas.requestRenderAll()
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [])
+
   const handleHorizontalRulerMouseDown = (e: ReactMouseEvent) => {
     e.preventDefault()
     dragStartRef.current?.({ mode: 'create', orientation: 'horizontal' }, e.nativeEvent)

@@ -14,6 +14,7 @@ import {
   Gradient,
   Shadow,
   Color,
+  Point,
   loadSVGFromString,
   util,
 } from 'fabric'
@@ -34,6 +35,8 @@ const SVG_GRAPHIC_SIZE = 80
 const TABLE_WIDTH = 500
 const TABLE_HEIGHT = 300
 const TABLE_STROKE_COLOR = '#CBD5E1'
+const DUPLICATE_OFFSET = 20
+const NUDGE_HISTORY_DEBOUNCE_MS = 500
 
 export interface SelectedObjectSnapshot {
   id: string
@@ -97,6 +100,11 @@ interface EditorState {
   toggleLayerLock: (id: string) => void
   duplicateLayer: (id: string) => void
   removeLayer: (id: string) => void
+  deleteSelected: () => void
+  duplicateSelected: () => void
+  nudgeSelected: (dx: number, dy: number) => void
+  copySelected: () => void
+  pasteClipboard: () => void
   reorderLayer: (id: string, toIndex: number) => void
   groupSelected: () => void
   ungroupSelected: () => void
@@ -121,6 +129,8 @@ let guideLines: { vertical: number[]; horizontal: number[] } = {
   vertical: [],
   horizontal: [],
 }
+let clipboard: Record<string, unknown>[] = []
+let nudgeHistoryTimer: ReturnType<typeof setTimeout> | null = null
 
 function getObjectId(obj: FabricObject): string | undefined {
   return (obj as unknown as { id?: string }).id
@@ -563,6 +573,11 @@ export const useEditorStore = create<EditorState>((set, get) => {
       detachListeners?.()
       detachListeners = null
 
+      if (nudgeHistoryTimer) {
+        clearTimeout(nudgeHistoryTimer)
+        nudgeHistoryTimer = null
+      }
+
       undoStack = []
       redoStack = []
       isRestoring = false
@@ -929,6 +944,119 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
       canvas.remove(target)
       canvas.requestRenderAll()
+    },
+
+    deleteSelected: () => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const objects = canvas.getActiveObjects()
+      if (objects.length === 0) return
+
+      // getActiveObjects() returns the individual objects even for a
+      // multi-selection (unlike getActiveObject(), which returns the
+      // ActiveSelection wrapper itself) - removing those directly and then
+      // discarding the now-stale selection wrapper is the same sequence
+      // groupSelected/ungroupSelected already use.
+      withHistoryBatch(canvas, () => {
+        canvas.discardActiveObject()
+        canvas.remove(...objects)
+      })
+      canvas.requestRenderAll()
+    },
+
+    duplicateSelected: () => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const objects = canvas.getActiveObjects()
+      if (objects.length === 0) return
+
+      Promise.all(objects.map((obj) => obj.clone())).then((clones) => {
+        withHistoryBatch(canvas, () => {
+          clones.forEach((cloned, i) => {
+            assignId(cloned)
+            // A clone's left/top come straight from the source object's own
+            // properties, which are relative to its parent ActiveSelection
+            // during a multi-select, not the canvas. getXY()/setXY() convert
+            // through the group's transform matrix so the offset lands in
+            // real canvas space for both single and multi selections.
+            const abs = objects[i].getXY()
+            cloned.setXY(new Point(abs.x + DUPLICATE_OFFSET, abs.y + DUPLICATE_OFFSET))
+            canvas.add(cloned)
+          })
+          canvas.setActiveObject(
+            clones.length === 1 ? clones[0] : new ActiveSelection(clones, { canvas })
+          )
+        })
+        canvas.requestRenderAll()
+      })
+    },
+
+    nudgeSelected: (dx, dy) => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const activeObject = canvas.getActiveObject()
+      if (!activeObject) return
+
+      activeObject.set({
+        left: (activeObject.left ?? 0) + dx,
+        top: (activeObject.top ?? 0) + dy,
+      })
+      activeObject.setCoords()
+      canvas.requestRenderAll()
+
+      if (nudgeHistoryTimer) clearTimeout(nudgeHistoryTimer)
+      // A held arrow key repeats keydown many times a second; pushing
+      // history on every tick would flood undo with dozens of 1px steps.
+      // Coalesce a burst of nudges into one history entry the same way a
+      // real drag only fires object:modified once on mouse-up rather than
+      // on every object:moving tick.
+      nudgeHistoryTimer = setTimeout(() => {
+        nudgeHistoryTimer = null
+        canvas.fire('object:modified', { target: activeObject })
+      }, NUDGE_HISTORY_DEBOUNCE_MS)
+    },
+
+    copySelected: () => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const objects = canvas.getActiveObjects()
+      if (objects.length === 0) return
+
+      clipboard = objects.map((obj) => {
+        const json = obj.toObject()
+        const abs = obj.getXY()
+        json.left = abs.x
+        json.top = abs.y
+        return json
+      })
+    },
+
+    pasteClipboard: () => {
+      const canvas = get().canvas
+      if (!canvas || clipboard.length === 0) return
+
+      util.enlivenObjects(clipboard).then((enlivened) => {
+        const objects = enlivened as unknown as FabricObject[]
+        withHistoryBatch(canvas, () => {
+          objects.forEach((obj) => {
+            assignId(obj)
+            obj.set({
+              left: (obj.left ?? 0) + DUPLICATE_OFFSET,
+              top: (obj.top ?? 0) + DUPLICATE_OFFSET,
+            })
+            obj.setCoords()
+            canvas.add(obj)
+          })
+          canvas.setActiveObject(
+            objects.length === 1 ? objects[0] : new ActiveSelection(objects, { canvas })
+          )
+        })
+        canvas.requestRenderAll()
+      })
     },
 
     reorderLayer: (id, toIndex) => {
