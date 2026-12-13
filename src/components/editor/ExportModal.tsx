@@ -5,7 +5,7 @@ import { Loader2, X } from "lucide-react";
 import { useEditorStore } from "@/lib/store/editorStore";
 import { useDesignStore } from "@/lib/store/designStore";
 
-type ExportFormat = "png-transparent" | "png-solid" | "jpg" | "pdf";
+type ExportFormat = "png-transparent" | "png-solid" | "jpg" | "pdf" | "video";
 
 interface FormatOption {
   value: ExportFormat;
@@ -17,6 +17,7 @@ const FORMAT_OPTIONS: FormatOption[] = [
   { value: "png-solid", label: "PNG (solid background)" },
   { value: "jpg", label: "JPG" },
   { value: "pdf", label: "PDF" },
+  { value: "video", label: "Video (MP4 / WebM)" },
 ];
 
 function sanitizeFilename(name: string): string {
@@ -37,10 +38,12 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
   const [format, setFormat] = useState<ExportFormat>("png-transparent");
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [videoProgress, setVideoProgress] = useState(0);
 
   const exportPNG = useEditorStore((state) => state.exportPNG);
   const exportJPG = useEditorStore((state) => state.exportJPG);
   const exportAllPagesAsPDF = useDesignStore((state) => state.exportAllPagesAsPDF);
+  const exportAllPagesAsVideo = useDesignStore((state) => state.exportAllPagesAsVideo);
   const currentDesignName = useDesignStore((state) => state.currentDesignName);
 
   const baseFilename = sanitizeFilename(currentDesignName);
@@ -48,6 +51,7 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
   async function handleExport() {
     setError(null);
     setExporting(true);
+    setVideoProgress(0);
     try {
       if (format === "png-transparent") {
         const dataUrl = await exportPNG({ transparent: true });
@@ -58,10 +62,15 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
       } else if (format === "jpg") {
         const dataUrl = await exportJPG();
         downloadFromHref(dataUrl, `${baseFilename}.jpg`);
-      } else {
+      } else if (format === "pdf") {
         const blob = await exportAllPagesAsPDF();
         const url = URL.createObjectURL(blob);
         downloadFromHref(url, `${baseFilename}.pdf`);
+        URL.revokeObjectURL(url);
+      } else {
+        const { blob, extension } = await exportAllPagesAsVideo(setVideoProgress);
+        const url = URL.createObjectURL(blob);
+        downloadFromHref(url, `${baseFilename}.${extension}`);
         URL.revokeObjectURL(url);
       }
       onClose();
@@ -115,6 +124,24 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
               {option.label}
             </label>
           ))}
+
+          {format === "video" && (
+            <p className="px-1 text-xs text-slate-400">
+              Plays through every page in order using each page&apos;s transition (set from the
+              page bar). Records a real .mp4 in browsers that support it, otherwise a .webm.
+            </p>
+          )}
+
+          {exporting && format === "video" && (
+            <div className="px-1">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="h-full rounded-full bg-violet-500 transition-all"
+                  style={{ width: `${Math.round(videoProgress * 100)}%` }}
+                />
+              </div>
+            </div>
+          )}
 
           {error && <p className="text-xs text-red-600">{error}</p>}
         </div>

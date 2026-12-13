@@ -1,36 +1,38 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Edith
 
-## Getting Started
+A free, self hosted design editor I'm building so I can stop paying for Canva. It runs entirely in the browser: no accounts, no server, and your designs stay on your own device. (The name has "edit" in it on purpose.)
 
-First, run the development server:
+## What it does
+
+- **Canvas editing:** add, move, resize, rotate, group and lock text, shapes, icons, tables and images, with alignment guides, rulers and zoom.
+- **Text:** Google Fonts loaded on demand, ready made font combinations, spacing, line height and outlines.
+- **Images:** upload, crop, adjust brightness, contrast, saturation and blur, and remove the background in one click. Background removal runs in the browser with the U2Net model on ONNX Runtime Web, so no image ever leaves your machine.
+- **Multi page designs** with a page navigator, a grid view and a present mode.
+- **Sizes:** Instagram post (1080 x 1080), Instagram story (1080 x 1920), A4, 1920 x 1080 or any custom size.
+- **Content:** starter templates, stock photos and videos (Pexels and Unsplash) and a QR code generator.
+- **Export:** PNG (transparent or solid), JPG, a multi page PDF, or a video (MP4 or WebM) with page transitions.
+- **Saved designs:** stored in IndexedDB in your browser, with a gallery to reopen, rename and duplicate them.
+- **Keyboard shortcuts** for delete, nudge, copy and paste, duplicate, and undo and redo.
+
+## Stack
+
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS, Fabric.js for the canvas, Zustand for state, idb for IndexedDB, pdf-lib, qrcode and onnxruntime-web.
+
+## Run it locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Stock photos and videos are optional. To turn them on, copy `.env.example` to `.env.local` and add free API keys from Pexels and Unsplash. These keys are used in the browser, so only use free keys.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## How it was built
 
-## Learn More
+Built with Claude Code and four focused subagents (canvas engine, editor UI, feature builder and image AI), defined in [.claude/agents](.claude/agents). The original brief is in [KICKOFF.md](KICKOFF.md).
 
-To learn more about Next.js, take a look at the following resources:
+## Status
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+In progress. Single user for now, with no accounts or cloud sync.

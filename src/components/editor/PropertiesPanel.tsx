@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { AlignCenter, AlignLeft, AlignRight, Bold, Circle, Italic, Loader2, Scissors, Square, Triangle } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlignCenter, AlignLeft, AlignRight, Bold, Check, Circle, Crop, Italic, Loader2, Minus, Plus, Scissors, Square, Triangle, X } from "lucide-react";
 import type { FabricImage } from "fabric";
 import { useEditorStore } from "@/lib/store/editorStore";
-import { GOOGLE_FONTS, loadGoogleFont } from "@/lib/fonts/googleFonts";
 import { removeBackgroundFromActiveImage } from "@/lib/image/backgroundRemoval";
 import {
   applyImageAdjustments,
@@ -13,9 +12,8 @@ import {
   type ImageAdjustments,
 } from "@/lib/image/filters";
 import { getImageClipShape, setImageClipShape, type ImageClipShape } from "@/lib/image/crop";
-
-const FONT_FAMILIES = ["Arial", "Georgia", "Times New Roman", "Courier New", "Verdana"];
-const GOOGLE_FONT_SET: ReadonlySet<string> = new Set(GOOGLE_FONTS);
+import ColorPicker from "@/components/editor/ColorPicker";
+import FontSelect from "@/components/editor/FontSelect";
 
 const ALIGN_OPTIONS = [
   { value: "left", icon: AlignLeft },
@@ -45,10 +43,54 @@ const TOGGLE_BUTTON_ACTIVE = "border-violet-500 bg-violet-600 text-white";
 const TOGGLE_BUTTON_INACTIVE =
   "border-slate-200 text-slate-600 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700";
 
+function TableControls({ rows, cols }: { rows: number; cols: number }) {
+  const addTableRow = useEditorStore((state) => state.addTableRow);
+  const removeTableRow = useEditorStore((state) => state.removeTableRow);
+  const addTableColumn = useEditorStore((state) => state.addTableColumn);
+  const removeTableColumn = useEditorStore((state) => state.removeTableColumn);
+
+  const stepperButtonClass =
+    "flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-200 disabled:hover:bg-transparent disabled:hover:text-slate-600";
+
+  return (
+    <div className="flex flex-col gap-4 border-b border-slate-100 pb-4">
+      <div className="flex flex-col gap-2">
+        <label className="text-xs font-medium text-slate-500">Rows</label>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={removeTableRow} disabled={rows <= 1} title="Remove row" className={stepperButtonClass}>
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <span className="w-6 text-center text-sm text-slate-700">{rows}</span>
+          <button type="button" onClick={addTableRow} title="Add row" className={stepperButtonClass}>
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <label className="text-xs font-medium text-slate-500">Columns</label>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={removeTableColumn} disabled={cols <= 1} title="Remove column" className={stepperButtonClass}>
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <span className="w-6 text-center text-sm text-slate-700">{cols}</span>
+          <button type="button" onClick={addTableColumn} title="Add column" className={stepperButtonClass}>
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function PropertiesPanel() {
   const selected = useEditorStore((state) => state.selected);
   const updateSelected = useEditorStore((state) => state.updateSelected);
   const canvas = useEditorStore((state) => state.canvas);
+  const isCropping = useEditorStore((state) => state.isCropping);
+  const beginImageCrop = useEditorStore((state) => state.beginImageCrop);
+  const applyImageCrop = useEditorStore((state) => state.applyImageCrop);
+  const cancelImageCrop = useEditorStore((state) => state.cancelImageCrop);
 
   const [isRemovingBackground, setIsRemovingBackground] = useState(false);
   const [backgroundRemovalError, setBackgroundRemovalError] = useState<string | null>(null);
@@ -88,6 +130,7 @@ export default function PropertiesPanel() {
 
   const isBold = selected.fontWeight === "bold" || selected.fontWeight === 700;
   const isItalic = selected.fontStyle === "italic";
+  const isTable = selected.elementKind === "table";
 
   const handleRemoveBackground = async () => {
     setBackgroundRemovalError(null);
@@ -119,21 +162,12 @@ export default function PropertiesPanel() {
     setImageClipShape(shape).catch(() => {});
   };
 
-  const handleFontChange = (e: ChangeEvent<HTMLSelectElement>) => {
-    const fontFamily = e.target.value;
-    updateSelected({ fontFamily });
-
-    if (GOOGLE_FONT_SET.has(fontFamily)) {
-      loadGoogleFont(fontFamily).then(() => {
-        if (useEditorStore.getState().selected?.fontFamily === fontFamily) {
-          updateSelected({ fontFamily });
-        }
-      });
-    }
-  };
-
   return (
     <div className="flex flex-col gap-5">
+      {isTable && <TableControls rows={selected.tableRows ?? 0} cols={selected.tableCols ?? 0} />}
+
+      {!isTable && (
+      <>
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <label className="text-xs font-medium text-slate-500">Fill</label>
@@ -166,26 +200,30 @@ export default function PropertiesPanel() {
         {selected.fillType === "gradient" ? (
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
-              <input
-                type="color"
-                value={selected.gradientStops?.[0] ?? "#000000"}
-                onChange={(e) =>
-                  updateSelected({
-                    gradientStops: [e.target.value, selected.gradientStops?.[1] ?? "#ffffff"],
-                  })
-                }
-                className="h-8 w-full cursor-pointer rounded-lg border border-slate-200"
-              />
-              <input
-                type="color"
-                value={selected.gradientStops?.[1] ?? "#ffffff"}
-                onChange={(e) =>
-                  updateSelected({
-                    gradientStops: [selected.gradientStops?.[0] ?? "#000000", e.target.value],
-                  })
-                }
-                className="h-8 w-full cursor-pointer rounded-lg border border-slate-200"
-              />
+              <div className="flex-1">
+                <ColorPicker
+                  variant="bar"
+                  label="Gradient start"
+                  value={selected.gradientStops?.[0] ?? "#000000"}
+                  onChange={(hex) =>
+                    updateSelected({
+                      gradientStops: [hex, selected.gradientStops?.[1] ?? "#FFFFFF"],
+                    })
+                  }
+                />
+              </div>
+              <div className="flex-1">
+                <ColorPicker
+                  variant="bar"
+                  label="Gradient end"
+                  value={selected.gradientStops?.[1] ?? "#FFFFFF"}
+                  onChange={(hex) =>
+                    updateSelected({
+                      gradientStops: [selected.gradientStops?.[0] ?? "#000000", hex],
+                    })
+                  }
+                />
+              </div>
             </div>
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between">
@@ -204,11 +242,11 @@ export default function PropertiesPanel() {
             </div>
           </div>
         ) : (
-          <input
-            type="color"
+          <ColorPicker
+            variant="bar"
+            label="Fill"
             value={selected.fill ?? "#000000"}
-            onChange={(e) => updateSelected({ fill: e.target.value })}
-            className="h-8 w-full cursor-pointer rounded-lg border border-slate-200"
+            onChange={(hex) => updateSelected({ fill: hex })}
           />
         )}
       </div>
@@ -233,12 +271,7 @@ export default function PropertiesPanel() {
 
       <div className="flex flex-col gap-2">
         <label className="text-xs font-medium text-slate-500">Outline</label>
-        <input
-          type="color"
-          value={selected.stroke}
-          onChange={(e) => updateSelected({ stroke: e.target.value })}
-          className="h-8 w-full cursor-pointer rounded-lg border border-slate-200"
-        />
+        <ColorPicker variant="bar" label="Outline" value={selected.stroke} onChange={(hex) => updateSelected({ stroke: hex })} />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -290,11 +323,11 @@ export default function PropertiesPanel() {
               <>
                 <div className="flex flex-col gap-2">
                   <label className="text-xs font-medium text-slate-500">Shadow color</label>
-                  <input
-                    type="color"
+                  <ColorPicker
+                    variant="bar"
+                    label="Shadow color"
                     value={shadow.color}
-                    onChange={(e) => updateSelected({ shadow: { ...shadow, color: e.target.value } })}
-                    className="h-8 w-full cursor-pointer rounded-lg border border-slate-200"
+                    onChange={(hex) => updateSelected({ shadow: { ...shadow, color: hex } })}
                   />
                 </div>
 
@@ -355,31 +388,14 @@ export default function PropertiesPanel() {
             );
           })()}
       </div>
+      </>
+      )}
 
       {selected.fontFamily !== undefined && (
         <>
           <div className="flex flex-col gap-2">
             <label className="text-xs font-medium text-slate-500">Font</label>
-            <select
-              value={selected.fontFamily}
-              onChange={handleFontChange}
-              className="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm text-slate-700 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
-            >
-              <optgroup label="Web safe">
-                {FONT_FAMILIES.map((font) => (
-                  <option key={font} value={font}>
-                    {font}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Google Fonts">
-                {GOOGLE_FONTS.map((font) => (
-                  <option key={font} value={font}>
-                    {font}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
+            <FontSelect value={selected.fontFamily} onChange={(fontFamily) => updateSelected({ fontFamily })} />
           </div>
 
           <div className="flex flex-col gap-2">
@@ -525,6 +541,42 @@ export default function PropertiesPanel() {
                 />
               </div>
             ))}
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <label className="text-xs font-medium text-slate-500">Crop</label>
+            {isCropping ? (
+              <>
+                <p className="text-xs text-slate-400">Drag the handles, then apply or cancel.</p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={cancelImageCrop}
+                    className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50"
+                  >
+                    <X className="h-4 w-4" />
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={applyImageCrop}
+                    className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-500 text-sm font-medium text-white shadow-md shadow-violet-500/25 transition-opacity hover:opacity-90"
+                  >
+                    <Check className="h-4 w-4" />
+                    Apply crop
+                  </button>
+                </div>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={beginImageCrop}
+                className="flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700"
+              >
+                <Crop className="h-4 w-4" />
+                Crop image
+              </button>
+            )}
           </div>
 
           <div className="flex flex-col gap-2">

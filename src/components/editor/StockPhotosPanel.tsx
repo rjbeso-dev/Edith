@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ExternalLink, ImageOff, Loader2, Search, X } from "lucide-react";
 import { useEditorStore } from "@/lib/store/editorStore";
 import {
@@ -9,26 +9,29 @@ import {
   type UnsplashPhoto,
 } from "@/lib/stock/unsplash";
 
-export default function StockPhotosPanel({ onClose }: { onClose: () => void }) {
+export default function StockPhotosPanel({
+  onClose,
+  initialQuery,
+}: {
+  onClose: () => void;
+  initialQuery?: string;
+}) {
   const configured = isUnsplashConfigured();
 
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery ?? "");
   const [photos, setPhotos] = useState<UnsplashPhoto[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
   const [addingId, setAddingId] = useState<string | null>(null);
 
-  async function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
-    const trimmed = query.trim();
-    if (!trimmed) return;
-
+  async function runSearch(term: string) {
+    if (!term) return;
     setLoading(true);
     setError(null);
     setSearched(true);
     try {
-      const results = await searchStockPhotos(trimmed);
+      const results = await searchStockPhotos(term);
       setPhotos(results);
     } catch {
       setError("Search failed. Please try again.");
@@ -36,6 +39,19 @@ export default function StockPhotosPanel({ onClose }: { onClose: () => void }) {
     } finally {
       setLoading(false);
     }
+  }
+
+  useEffect(() => {
+    if (!configured || !initialQuery) return;
+    const timer = setTimeout(() => void runSearch(initialQuery), 0);
+    return () => clearTimeout(timer);
+    // Only auto-run the search this component was opened with, once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function handleSearch(e: React.FormEvent) {
+    e.preventDefault();
+    await runSearch(query.trim());
   }
 
   async function handleAddPhoto(photo: UnsplashPhoto) {

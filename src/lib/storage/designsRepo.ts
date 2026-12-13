@@ -1,9 +1,21 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 
+export type PageTransitionType = "none" | "fade" | "slide-left" | "slide-up";
+
 export interface PageData {
   id: string;
   canvasJSON: object;
   canvasSize: { width: number; height: number };
+  // How this page enters when advancing from the previous one during
+  // playback/video export. Absent/undefined means "none" - older saved
+  // designs predate this field.
+  transition?: PageTransitionType;
+  // Excluded from Present mode and from PDF/video export, but still shown
+  // (dimmed) and editable in the page strip/grid view.
+  hidden?: boolean;
+  // Freezes this page's canvas objects against selection/move/edit while
+  // it's the active page.
+  locked?: boolean;
 }
 
 export interface StoredDesign {

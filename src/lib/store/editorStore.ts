@@ -20,12 +20,19 @@ import {
 } from 'fabric'
 import { PDFDocument } from 'pdf-lib'
 
-FabricObject.customProperties = ['id', 'elementKind']
+FabricObject.customProperties = ['id', 'elementKind', 'tableRows', 'tableCols', 'tableRow', 'tableCol']
 
 const MAX_HISTORY = 50
 const SNAP_PX = 8
+// A locked-on snap only releases once the drag moves this many times SNAP_PX
+// away from it, not the instant it crosses back over SNAP_PX - see the
+// snapLockX/snapLockY comment for why.
+const SNAP_RELEASE_MULTIPLIER = 2.5
 const GUIDE_COLOR = '#FF4785'
 export const PLACED_GUIDE_COLOR = '#00C4CC'
+export const MIN_ZOOM = 0.1
+export const MAX_ZOOM = 5
+const ZOOM_STEP_MULTIPLIER = 1.25
 // Canvas-space cutoff (not zoom-adjusted, unlike SNAP_PX) so distance labels
 // stay bounded to genuinely nearby shapes regardless of zoom level - about a
 // third of the default 1080px canvas, past which a gap reads as "unrelated"
@@ -60,12 +67,21 @@ const SVG_GRAPHIC_SIZE = 80
 const TABLE_WIDTH = 500
 const TABLE_HEIGHT = 300
 const TABLE_STROKE_COLOR = '#CBD5E1'
+const TABLE_CELL_FILL = '#FFFFFF'
+const TABLE_CELL_TEXT_COLOR = '#0F172A'
+const TABLE_CELL_FONT_SIZE = 16
+const TABLE_CELL_PADDING_X = 8
+const TABLE_MIN_ROWS = 1
+const TABLE_MIN_COLS = 1
 const DUPLICATE_OFFSET = 20
 const NUDGE_HISTORY_DEBOUNCE_MS = 500
 
 export interface SelectedObjectSnapshot {
   id: string
   type: string
+  elementKind?: string
+  tableRows?: number
+  tableCols?: number
   fill?: string
   fillType?: 'solid' | 'gradient'
   gradientStops?: [string, string]
@@ -83,6 +99,7 @@ export interface SelectedObjectSnapshot {
   linethrough?: boolean
   charSpacing?: number
   lineHeight?: number
+  textBackgroundColor?: string
 }
 
 export interface TextComboLine {
@@ -120,6 +137,18 @@ interface EditorState {
   setCanvas: (canvas: FabricCanvas | null) => void
   canvasSize: { width: number; height: number }
   setCanvasSize: (width: number, height: number) => void
+  // The zoom actually applied right now (kept in sync whether it came from
+  // auto-fit-to-container or a manual override below).
+  zoom: number
+  // null = auto-fit to the container, recomputed on resize/page-size change.
+  // A number pins the zoom manually until zoomToFit() clears it.
+  zoomOverride: number | null
+  setZoom: (scale: number) => void
+  zoomIn: () => void
+  zoomOut: () => void
+  zoomToFit: () => void
+  reportFitZoom: (scale: number) => void
+  isPageLocked: boolean
   addText: () => void
   addTextCombo: (lines: TextComboLine[]) => void
   addRectangle: () => void
@@ -135,6 +164,10 @@ interface EditorState {
   addCross: () => void
   addSvgGraphic: (svgMarkup: string) => Promise<void>
   addTable: (rows: number, cols: number) => void
+  addTableRow: () => void
+  removeTableRow: () => void
+  addTableColumn: () => void
+  removeTableColumn: () => void
   addImage: (url: string) => Promise<void>
   undo: () => void
   redo: () => void
@@ -168,11 +201,19 @@ interface EditorState {
   updateGuidePosition: (id: string, position: number) => void
   removeGuide: (id: string) => void
   serializeDesign: () => { canvasJSON: object; canvasSize: { width: number; height: number } }
-  loadDesign: (data: { canvasJSON: object; canvasSize: { width: number; height: number } }) => Promise<void>
+  loadDesign: (data: {
+    canvasJSON: object
+    canvasSize: { width: number; height: number }
+    locked?: boolean
+  }) => Promise<void>
   exportPNG: (opts?: { transparent?: boolean; multiplier?: number }) => Promise<string>
   exportJPG: (opts?: { quality?: number; multiplier?: number }) => Promise<string>
   exportPDF: () => Promise<Blob>
   commitImageEdit: (mutate: () => void | Promise<void>) => Promise<void>
+  isCropping: boolean
+  beginImageCrop: () => void
+  applyImageCrop: () => void
+  cancelImageCrop: () => void
 }
 
 let undoStack: string[] = []
@@ -185,8 +226,21 @@ let guideLines: { vertical: number[]; horizontal: number[] } = {
   horizontal: [],
 }
 let distanceLabels: DistanceLabel[] = []
+// Once locked onto a candidate, a drag must move this much farther away
+// before the lock releases - without this hysteresis, a raw drag position
+// hovering right at SNAP_PX (or equidistant between two candidates) flips
+// the chosen candidate every mousemove tick, which reads as the object
+// vibrating in place instead of snapping cleanly. The lock also pins which
+// edge (start/center/end) is doing the snapping - without that, once locked
+// onto a guide value both the object's center and its near edge can sit
+// within the release threshold of it, and re-picking whichever is closest
+// each tick flips which edge touches the guide, jumping the object by half
+// its width/height in a single frame.
+let snapLockX: SnapLock | null = null
+let snapLockY: SnapLock | null = null
 let clipboard: Record<string, unknown>[] = []
 let nudgeHistoryTimer: ReturnType<typeof setTimeout> | null = null
+let cropSession: { image: FabricImage; rect: Rect; detach: () => void } | null = null
 
 function getObjectId(obj: FabricObject): string | undefined {
   return (obj as unknown as { id?: string }).id
@@ -215,7 +269,6 @@ function deriveLayerName(obj: FabricObject): string {
   if (elementKind === 'hexagon') return 'Hexagon'
   if (elementKind === 'arrow') return 'Arrow'
   if (elementKind === 'cross') return 'Cross'
-  if (elementKind === 'text-combo') return 'Text combo'
 
   switch (obj.type) {
     case 'rect':
@@ -324,6 +377,179 @@ function buildCrossPoints(armReach: number, barHalfThickness: number): { x: numb
   ]
 }
 
+function buildTableChildren(
+  rows: number,
+  cols: number,
+  cellWidth: number,
+  cellHeight: number,
+  cellTexts?: string[][]
+): FabricObject[] {
+  const children: FabricObject[] = []
+
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const rect = new Rect({
+        left: col * cellWidth,
+        top: row * cellHeight,
+        width: cellWidth,
+        height: cellHeight,
+        originX: 'left',
+        originY: 'top',
+        fill: TABLE_CELL_FILL,
+        stroke: TABLE_STROKE_COLOR,
+        strokeWidth: 1,
+        hasControls: false,
+        // hasControls only hides resize/rotate handles - without locking
+        // movement too, a stray click-drag on a cell (easy to do while
+        // aiming to click into it) drags just that cell out of the grid,
+        // permanently breaking the table's tiling.
+        lockMovementX: true,
+        lockMovementY: true,
+      })
+      rect.set('elementKind', 'table-cell-rect')
+      assignId(rect)
+
+      const text = new Textbox(cellTexts?.[row]?.[col] ?? '', {
+        left: col * cellWidth + TABLE_CELL_PADDING_X,
+        top: row * cellHeight + cellHeight / 2,
+        originX: 'left',
+        originY: 'center',
+        width: Math.max(10, cellWidth - TABLE_CELL_PADDING_X * 2),
+        fontSize: TABLE_CELL_FONT_SIZE,
+        fill: TABLE_CELL_TEXT_COLOR,
+        editable: true,
+        splitByGrapheme: false,
+        hasControls: false,
+        lockMovementX: true,
+        lockMovementY: true,
+      })
+      text.set('elementKind', 'table-cell-text')
+      text.set('tableRow', row)
+      text.set('tableCol', col)
+      assignId(text)
+
+      children.push(rect, text)
+    }
+  }
+
+  return children
+}
+
+function buildTableGroup(
+  rows: number,
+  cols: number,
+  cellWidth: number,
+  cellHeight: number,
+  cellTexts?: string[][]
+): Group {
+  const children = buildTableChildren(rows, cols, cellWidth, cellHeight, cellTexts)
+  const table = new Group(children, {
+    subTargetCheck: true,
+    interactive: true,
+  })
+  table.set('elementKind', 'table')
+  table.set('tableRows', rows)
+  table.set('tableCols', cols)
+  assignId(table)
+  return table
+}
+
+function getTableMeta(table: FabricObject): { rows: number; cols: number } | null {
+  const raw = table as unknown as { tableRows?: number; tableCols?: number }
+  if (typeof raw.tableRows !== 'number' || typeof raw.tableCols !== 'number') return null
+  return { rows: raw.tableRows, cols: raw.tableCols }
+}
+
+function readTableCellTexts(table: Group, rows: number, cols: number): string[][] {
+  const grid: string[][] = Array.from({ length: rows }, () => Array.from({ length: cols }, () => ''))
+  for (const child of table.getObjects()) {
+    const raw = child as unknown as { elementKind?: string; tableRow?: number; tableCol?: number; text?: string }
+    if (raw.elementKind !== 'table-cell-text') continue
+    if (typeof raw.tableRow !== 'number' || typeof raw.tableCol !== 'number') continue
+    if (raw.tableRow < rows && raw.tableCol < cols) {
+      grid[raw.tableRow][raw.tableCol] = raw.text ?? ''
+    }
+  }
+  return grid
+}
+
+// Rebuilding (rather than incrementally mutating group children) sidesteps
+// Fabric's group layout manager repositioning existing children in ways
+// that are hard to predict reliably - a fresh group with known cell
+// coordinates is simpler to reason about and just as fast for table sizes
+// this app deals with.
+function rebuildTable(canvas: FabricCanvas, table: Group, nextRows: number, nextCols: number): Group | null {
+  const meta = getTableMeta(table)
+  if (!meta) return null
+
+  const rows = Math.max(TABLE_MIN_ROWS, meta.rows)
+  const cols = Math.max(TABLE_MIN_COLS, meta.cols)
+  const cellWidth = (table.width ?? TABLE_WIDTH) / cols
+  const cellHeight = (table.height ?? TABLE_HEIGHT) / rows
+
+  const cellTexts = readTableCellTexts(table, Math.min(rows, nextRows), Math.min(cols, nextCols))
+  const before = table.getBoundingRect()
+  const scaleX = table.scaleX ?? 1
+  const scaleY = table.scaleY ?? 1
+  const angle = table.angle ?? 0
+
+  const nextTable = buildTableGroup(nextRows, nextCols, cellWidth, cellHeight, cellTexts)
+  nextTable.set({ scaleX, scaleY, angle })
+  nextTable.setCoords()
+
+  const after = nextTable.getBoundingRect()
+  nextTable.set({
+    left: (nextTable.left ?? 0) + (before.left - after.left),
+    top: (nextTable.top ?? 0) + (before.top - after.top),
+  })
+  nextTable.setCoords()
+
+  canvas.remove(table)
+  canvas.add(nextTable)
+  return nextTable
+}
+
+// Maps the crop-selection rect's on-screen corners into the image's own
+// local coordinate space (via its transform matrix, so this stays correct
+// regardless of the image's current scale/rotation) and derives the new
+// cropX/cropY/width/height plus the on-screen center to reposition it at.
+// Only shrinks within the currently-visible crop window - it doesn't
+// resurrect pixels a prior crop already cut away.
+function computeCropFromRect(image: FabricImage, rect: FabricObject): {
+  cropX: number
+  cropY: number
+  width: number
+  height: number
+  center: Point
+} {
+  const matrix = image.calcTransformMatrix()
+  const inverted = util.invertTransform(matrix)
+  const localCorners = rect.getCoords().map((corner) => util.transformPoint(corner, inverted))
+
+  const xs = localCorners.map((p) => p.x)
+  const ys = localCorners.map((p) => p.y)
+  const localMinX = Math.min(...xs)
+  const localMaxX = Math.max(...xs)
+  const localMinY = Math.min(...ys)
+  const localMaxY = Math.max(...ys)
+
+  const currentWidth = image.width ?? 1
+  const currentHeight = image.height ?? 1
+
+  const offsetX = Math.max(0, localMinX + currentWidth / 2)
+  const offsetY = Math.max(0, localMinY + currentHeight / 2)
+  const width = Math.max(1, Math.min(currentWidth - offsetX, localMaxX - localMinX))
+  const height = Math.max(1, Math.min(currentHeight - offsetY, localMaxY - localMinY))
+
+  return {
+    cropX: (image.cropX ?? 0) + offsetX,
+    cropY: (image.cropY ?? 0) + offsetY,
+    width,
+    height,
+    center: rect.getCenterPoint(),
+  }
+}
+
 function buildLayerInfo(obj: FabricObject): LayerInfo {
   return {
     id: getObjectId(obj) ?? '',
@@ -335,7 +561,10 @@ function buildLayerInfo(obj: FabricObject): LayerInfo {
 }
 
 function computeLayers(canvas: FabricCanvas): LayerInfo[] {
-  const infos = canvas.getObjects().map(buildLayerInfo)
+  const infos = canvas
+    .getObjects()
+    .filter((obj) => getElementKind(obj) !== 'crop-overlay')
+    .map(buildLayerInfo)
 
   const countByName = new Map<string, number>()
   for (const info of infos) {
@@ -422,6 +651,10 @@ function buildSelectedSnapshot(obj: FabricObject): SelectedObjectSnapshot {
     strokeWidth: typeof obj.strokeWidth === 'number' ? obj.strokeWidth : 0,
   }
 
+  if (typeof raw.elementKind === 'string') snapshot.elementKind = raw.elementKind
+  if (typeof raw.tableRows === 'number') snapshot.tableRows = raw.tableRows
+  if (typeof raw.tableCols === 'number') snapshot.tableCols = raw.tableCols
+
   if (typeof raw.fill === 'string') snapshot.fill = raw.fill
 
   if (obj.type !== 'line') {
@@ -449,6 +682,7 @@ function buildSelectedSnapshot(obj: FabricObject): SelectedObjectSnapshot {
   if (typeof raw.linethrough === 'boolean') snapshot.linethrough = raw.linethrough
   if (typeof raw.charSpacing === 'number') snapshot.charSpacing = raw.charSpacing
   if (typeof raw.lineHeight === 'number') snapshot.lineHeight = raw.lineHeight
+  if (typeof raw.textBackgroundColor === 'string') snapshot.textBackgroundColor = raw.textBackgroundColor
 
   return snapshot
 }
@@ -473,9 +707,83 @@ function getEdges(bounds: { left: number; top: number; width: number; height: nu
   }
 }
 
+interface SnapLock {
+  guide: number
+  edgeIndex: number
+}
+
+interface SnapMatch {
+  distance: number
+  delta: number
+  guide: number
+  edgeIndex: number
+}
+
+function findBestSnap(edgeValues: number[], candidates: number[], threshold: number): SnapMatch | null {
+  let best: SnapMatch | null = null
+  for (let edgeIndex = 0; edgeIndex < edgeValues.length; edgeIndex++) {
+    const edgeValue = edgeValues[edgeIndex]
+    for (const candidate of candidates) {
+      const distance = Math.abs(candidate - edgeValue)
+      if (distance <= threshold && (!best || distance < best.distance)) {
+        best = { distance, delta: candidate - edgeValue, guide: candidate, edgeIndex }
+      }
+    }
+  }
+  return best
+}
+
+// Resolves one axis with hysteresis: while locked onto a candidate, keep
+// snapping to that same value (even if another candidate is now nearer)
+// until the drag moves past the wider release threshold, instead of
+// re-picking the globally-nearest candidate fresh on every tick. Without
+// this, a drag position hovering near the snap boundary - or equidistant
+// between two candidates - flips the chosen candidate every mousemove,
+// which reads as the object vibrating in place.
+//
+// The lock also pins which edge (start/center/end) is doing the snapping,
+// and while locked only that one edge is checked against the release
+// threshold - never re-picking the closest edge via findBestSnap. Both the
+// object's center and its near edge can land within the release threshold
+// of the same guide value at once; letting the closest-edge choice float
+// tick to tick would snap the object to a different edge mid-drag, which
+// jumps its position by half its width/height in a single frame.
+function resolveSnapAxis(
+  edgeValues: number[],
+  candidates: number[],
+  threshold: number,
+  releaseThreshold: number,
+  currentLock: SnapLock | null
+): { match: SnapMatch | null; lock: SnapLock | null } {
+  if (currentLock !== null) {
+    const edgeValue = edgeValues[currentLock.edgeIndex]
+    const distance = Math.abs(currentLock.guide - edgeValue)
+    if (distance <= releaseThreshold) {
+      return {
+        match: { distance, delta: currentLock.guide - edgeValue, guide: currentLock.guide, edgeIndex: currentLock.edgeIndex },
+        lock: currentLock,
+      }
+    }
+  }
+  const fresh = findBestSnap(edgeValues, candidates, threshold)
+  return { match: fresh, lock: fresh ? { guide: fresh.guide, edgeIndex: fresh.edgeIndex } : null }
+}
+
 function applySnapping(canvas: FabricCanvas, target: FabricObject, guides: Guide[]) {
+  // Fabric's drag handler sets target.left/top via `.set()`, which per its
+  // own docs does not refresh the object's cached corner coordinates, then
+  // fires object:moving immediately - without this, getBoundingRect() below
+  // reads stale coordinates left over from whenever setCoords() last ran
+  // (our own call further down, only on a match), one tick behind the
+  // object's actual current raw position. That turns this into a feedback
+  // loop: each tick's snapped output becomes the stale input the next tick
+  // computes edges from, even while the raw mouse position hasn't moved at
+  // all, which reads as the object vibrating in place.
+  target.setCoords()
+
   const zoom = canvas.getZoom() || 1
   const threshold = SNAP_PX / zoom
+  const releaseThreshold = threshold * SNAP_RELEASE_MULTIPLIER
 
   const targetEdges = getEdges(target.getBoundingRect())
   const vpCenter = canvas.getVpCenter()
@@ -499,25 +807,16 @@ function applySnapping(canvas: FabricCanvas, target: FabricObject, guides: Guide
     }
   }
 
-  let bestX: { distance: number; delta: number; guide: number } | null = null
-  for (const edgeValue of [targetEdges.left, targetEdges.centerX, targetEdges.right]) {
-    for (const candidate of xCandidates) {
-      const distance = Math.abs(candidate - edgeValue)
-      if (distance <= threshold && (!bestX || distance < bestX.distance)) {
-        bestX = { distance, delta: candidate - edgeValue, guide: candidate }
-      }
-    }
-  }
+  const xEdgeValues = [targetEdges.left, targetEdges.centerX, targetEdges.right]
+  const yEdgeValues = [targetEdges.top, targetEdges.centerY, targetEdges.bottom]
 
-  let bestY: { distance: number; delta: number; guide: number } | null = null
-  for (const edgeValue of [targetEdges.top, targetEdges.centerY, targetEdges.bottom]) {
-    for (const candidate of yCandidates) {
-      const distance = Math.abs(candidate - edgeValue)
-      if (distance <= threshold && (!bestY || distance < bestY.distance)) {
-        bestY = { distance, delta: candidate - edgeValue, guide: candidate }
-      }
-    }
-  }
+  const xResolved = resolveSnapAxis(xEdgeValues, xCandidates, threshold, releaseThreshold, snapLockX)
+  const yResolved = resolveSnapAxis(yEdgeValues, yCandidates, threshold, releaseThreshold, snapLockY)
+  snapLockX = xResolved.lock
+  snapLockY = yResolved.lock
+
+  const bestX = xResolved.match
+  const bestY = yResolved.match
 
   const nextGuides: { vertical: number[]; horizontal: number[] } = { vertical: [], horizontal: [] }
 
@@ -658,6 +957,8 @@ async function dataURLToArrayBuffer(dataUrl: string): Promise<ArrayBuffer> {
 }
 
 function clearSnapOverlays(canvas: FabricCanvas) {
+  snapLockX = null
+  snapLockY = null
   if (guideLines.vertical.length === 0 && guideLines.horizontal.length === 0 && distanceLabels.length === 0) {
     return
   }
@@ -852,6 +1153,13 @@ export const useEditorStore = create<EditorState>((set, get) => {
   function restore(canvas: FabricCanvas, json: string) {
     isRestoring = true
     canvas.loadFromJSON(json).then(() => {
+      // loadFromJSON sets backgroundColor from the JSON's `background` field
+      // verbatim, including to undefined when that field is absent (e.g. a
+      // page whose JSON was hand-built rather than produced by toJSON) -
+      // this app has no per-canvas background color to preserve, so it's
+      // always meant to be white regardless of what the JSON did or didn't
+      // specify.
+      canvas.backgroundColor = '#ffffff'
       canvas.requestRenderAll()
       isRestoring = false
       set({
@@ -873,6 +1181,10 @@ export const useEditorStore = create<EditorState>((set, get) => {
     layers: [],
     selectedLayerId: null,
     guides: [],
+    isCropping: false,
+    zoom: 1,
+    zoomOverride: null,
+    isPageLocked: false,
 
     setCanvas: (canvas) => {
       detachListeners?.()
@@ -889,6 +1201,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
       isBatchingHistory = false
       guideLines = { vertical: [], horizontal: [] }
       distanceLabels = []
+      snapLockX = null
+      snapLockY = null
 
       if (canvas) {
         detachListeners = attachCanvasListeners(canvas)
@@ -907,6 +1221,28 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
     setCanvasSize: (width, height) => {
       set({ canvasSize: { width, height } })
+    },
+
+    // Manually pins the zoom (slider, +/-, or trackpad pinch). Canvas.tsx's
+    // resize effect stops recomputing fit-to-container while this is set.
+    setZoom: (scale) => {
+      const clamped = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, scale))
+      set({ zoom: clamped, zoomOverride: clamped })
+    },
+    zoomIn: () => {
+      get().setZoom(get().zoom * ZOOM_STEP_MULTIPLIER)
+    },
+    zoomOut: () => {
+      get().setZoom(get().zoom / ZOOM_STEP_MULTIPLIER)
+    },
+    zoomToFit: () => {
+      set({ zoomOverride: null })
+    },
+    // Canvas.tsx calls this to report the scale it just computed while
+    // auto-fitting, so the zoom % display stays accurate in auto mode
+    // without that recompute being mistaken for a manual override.
+    reportFitZoom: (scale) => {
+      set({ zoom: scale })
     },
 
     addText: () => {
@@ -945,21 +1281,28 @@ export const useEditorStore = create<EditorState>((set, get) => {
         })
       })
 
+      // Stacked as separate objects (not a Group) so each line stays
+      // independently double-click editable afterwards - Fabric can't enter
+      // edit mode on a Textbox nested inside a Group without ungrouping
+      // first. They're positioned relative to a shared center and dropped in
+      // as one multi-selection so the insert still reads as a single block.
       const heights = boxes.map((box) => box.height || box.fontSize * 1.16)
       const totalHeight = heights.reduce((sum, h) => sum + h, 0)
-      let cursorTop = -totalHeight / 2
+      const vpCenter = canvas.getVpCenter()
+      let cursorTop = vpCenter.y - totalHeight / 2
       boxes.forEach((box, index) => {
-        box.set({ left: 0, top: cursorTop + heights[index] / 2, originX: 'center', originY: 'center' })
+        box.set({ left: vpCenter.x, top: cursorTop + heights[index] / 2, originX: 'center', originY: 'center' })
         cursorTop += heights[index]
+        assignId(box)
       })
 
-      const combo = new Group(boxes)
-      combo.set('elementKind', 'text-combo')
-      assignId(combo)
+      withHistoryBatch(canvas, () => {
+        boxes.forEach((box) => canvas.add(box))
+      })
 
-      canvas.viewportCenterObject(combo)
-      canvas.add(combo)
-      canvas.setActiveObject(combo)
+      canvas.setActiveObject(
+        boxes.length === 1 ? boxes[0] : new ActiveSelection(boxes, { canvas })
+      )
       canvas.requestRenderAll()
     },
 
@@ -1213,32 +1556,72 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
       const cellWidth = TABLE_WIDTH / cols
       const cellHeight = TABLE_HEIGHT / rows
-      const cells: Rect[] = []
-
-      for (let row = 0; row < rows; row++) {
-        for (let col = 0; col < cols; col++) {
-          cells.push(
-            new Rect({
-              left: col * cellWidth,
-              top: row * cellHeight,
-              width: cellWidth,
-              height: cellHeight,
-              fill: 'transparent',
-              stroke: TABLE_STROKE_COLOR,
-              strokeWidth: 1,
-            })
-          )
-        }
-      }
-
-      const table = new Group(cells)
-      table.set('elementKind', 'table')
-      assignId(table)
+      const table = buildTableGroup(rows, cols, cellWidth, cellHeight)
 
       canvas.viewportCenterObject(table)
       canvas.add(table)
       canvas.setActiveObject(table)
       canvas.requestRenderAll()
+    },
+
+    addTableRow: () => {
+      const canvas = get().canvas
+      const active = canvas?.getActiveObject()
+      if (!canvas || !active || getElementKind(active) !== 'table') return
+      const meta = getTableMeta(active)
+      if (!meta) return
+
+      const nextTable = rebuildTable(canvas, active as Group, meta.rows + 1, meta.cols)
+      if (!nextTable) return
+      canvas.setActiveObject(nextTable)
+      canvas.requestRenderAll()
+      pushHistory(canvas)
+      refreshLayers(canvas)
+    },
+
+    removeTableRow: () => {
+      const canvas = get().canvas
+      const active = canvas?.getActiveObject()
+      if (!canvas || !active || getElementKind(active) !== 'table') return
+      const meta = getTableMeta(active)
+      if (!meta || meta.rows <= TABLE_MIN_ROWS) return
+
+      const nextTable = rebuildTable(canvas, active as Group, meta.rows - 1, meta.cols)
+      if (!nextTable) return
+      canvas.setActiveObject(nextTable)
+      canvas.requestRenderAll()
+      pushHistory(canvas)
+      refreshLayers(canvas)
+    },
+
+    addTableColumn: () => {
+      const canvas = get().canvas
+      const active = canvas?.getActiveObject()
+      if (!canvas || !active || getElementKind(active) !== 'table') return
+      const meta = getTableMeta(active)
+      if (!meta) return
+
+      const nextTable = rebuildTable(canvas, active as Group, meta.rows, meta.cols + 1)
+      if (!nextTable) return
+      canvas.setActiveObject(nextTable)
+      canvas.requestRenderAll()
+      pushHistory(canvas)
+      refreshLayers(canvas)
+    },
+
+    removeTableColumn: () => {
+      const canvas = get().canvas
+      const active = canvas?.getActiveObject()
+      if (!canvas || !active || getElementKind(active) !== 'table') return
+      const meta = getTableMeta(active)
+      if (!meta || meta.cols <= TABLE_MIN_COLS) return
+
+      const nextTable = rebuildTable(canvas, active as Group, meta.rows, meta.cols - 1)
+      if (!nextTable) return
+      canvas.setActiveObject(nextTable)
+      canvas.requestRenderAll()
+      pushHistory(canvas)
+      refreshLayers(canvas)
     },
 
     addImage: async (url) => {
@@ -1709,6 +2092,11 @@ export const useEditorStore = create<EditorState>((set, get) => {
       isRestoring = true
       try {
         await canvas.loadFromJSON(data.canvasJSON as Record<string, unknown>)
+        // See the identical assignment in restore() above: a page JSON
+        // without a `background` field (e.g. a hand-built blank page) makes
+        // loadFromJSON clear backgroundColor to undefined instead of
+        // leaving it white.
+        canvas.backgroundColor = '#ffffff'
         for (const obj of canvas.getObjects()) {
           if (!getObjectId(obj)) assignId(obj)
         }
@@ -1720,12 +2108,20 @@ export const useEditorStore = create<EditorState>((set, get) => {
       undoStack = [JSON.stringify(canvas.toJSON())]
       redoStack = []
 
+      const locked = data.locked ?? false
+      for (const obj of canvas.getObjects()) {
+        obj.set({ selectable: !locked, evented: !locked, lockMovementX: locked, lockMovementY: locked })
+      }
+      canvas.selection = !locked
+      canvas.discardActiveObject()
+
       set({
         canUndo: false,
         canRedo: false,
         selected: null,
         selectedLayerId: null,
         guides: [],
+        isPageLocked: locked,
       })
       refreshLayers(canvas)
     },
@@ -1777,6 +2173,96 @@ export const useEditorStore = create<EditorState>((set, get) => {
       refreshLayers(canvas)
       refreshSelection(canvas)
       canvas.requestRenderAll()
+    },
+
+    beginImageCrop: () => {
+      const canvas = get().canvas
+      const activeObject = canvas?.getActiveObject()
+      if (!canvas || !activeObject || activeObject.type !== 'image' || cropSession) return
+
+      const image = activeObject as FabricImage
+      const rect = new Rect({
+        left: image.left,
+        top: image.top,
+        width: image.width,
+        height: image.height,
+        scaleX: image.scaleX,
+        scaleY: image.scaleY,
+        angle: image.angle,
+        originX: image.originX,
+        originY: image.originY,
+        fill: 'rgba(0,0,0,0.01)',
+        stroke: '#FFFFFF',
+        strokeWidth: 2,
+        strokeDashArray: [6, 4],
+        cornerColor: '#FFFFFF',
+        cornerStrokeColor: '#4F46E5',
+        transparentCorners: false,
+      })
+      rect.set('elementKind', 'crop-overlay')
+      assignId(rect)
+
+      image.set({ selectable: false, evented: false })
+
+      isBatchingHistory = true
+      canvas.add(rect)
+      isBatchingHistory = false
+
+      canvas.setActiveObject(rect)
+      canvas.requestRenderAll()
+
+      const handleClear = () => get().cancelImageCrop()
+      canvas.on('selection:cleared', handleClear)
+      const detach = () => canvas.off('selection:cleared', handleClear)
+
+      cropSession = { image, rect, detach }
+      set({ isCropping: true })
+    },
+
+    applyImageCrop: () => {
+      const canvas = get().canvas
+      if (!canvas || !cropSession) return
+      const { image, rect, detach } = cropSession
+      detach()
+
+      const result = computeCropFromRect(image, rect)
+
+      withHistoryBatch(canvas, () => {
+        canvas.remove(rect)
+        image.set({
+          cropX: result.cropX,
+          cropY: result.cropY,
+          width: result.width,
+          height: result.height,
+          selectable: true,
+          evented: true,
+        })
+        image.setPositionByOrigin(result.center, 'center', 'center')
+        image.setCoords()
+        canvas.setActiveObject(image)
+      })
+
+      canvas.requestRenderAll()
+      cropSession = null
+      set({ isCropping: false })
+    },
+
+    cancelImageCrop: () => {
+      const canvas = get().canvas
+      if (!canvas || !cropSession) return
+      const { image, rect, detach } = cropSession
+      detach()
+
+      isBatchingHistory = true
+      canvas.remove(rect)
+      isBatchingHistory = false
+
+      image.set({ selectable: true, evented: true })
+      canvas.discardActiveObject()
+      canvas.requestRenderAll()
+
+      cropSession = null
+      set({ isCropping: false })
     },
   }
 })

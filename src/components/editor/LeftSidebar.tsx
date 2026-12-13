@@ -6,11 +6,12 @@ import { Grid2x2, Image as ImageIcon, LayoutTemplate, Type } from "lucide-react"
 import { useEditorStore } from "@/lib/store/editorStore";
 import TemplatesPanel from "@/components/editor/TemplatesPanel";
 import StockPhotosPanel from "@/components/editor/StockPhotosPanel";
+import StockVideosPanel from "@/components/editor/StockVideosPanel";
 import QRCodePanel from "@/components/editor/QRCodePanel";
 import ElementsPanel from "@/components/editor/ElementsPanel";
 import TextPanel from "@/components/editor/TextPanel";
 
-type PanelId = "templates" | "elements" | "text" | "stock" | "qrcode";
+type PanelId = "templates" | "elements" | "text" | "stock" | "stock-videos" | "qrcode";
 
 interface NavItem {
   label: string;
@@ -25,6 +26,12 @@ export default function LeftSidebar() {
   const [imageError, setImageError] = useState<string | null>(null);
   const [isDraggingImage, setIsDraggingImage] = useState(false);
   const [activePanel, setActivePanel] = useState<PanelId | null>(null);
+  const [stockInitialQuery, setStockInitialQuery] = useState<string | undefined>(undefined);
+
+  const openStockPanel = (panel: "stock" | "stock-videos", initialQuery?: string) => {
+    setStockInitialQuery(initialQuery);
+    setActivePanel(panel);
+  };
 
   const handleFile = (file: File | undefined) => {
     if (!file) return;
@@ -132,13 +139,17 @@ export default function LeftSidebar() {
       {activePanel === "elements" && (
         <ElementsPanel
           onClose={() => setActivePanel(null)}
-          onOpenStock={() => setActivePanel("stock")}
+          onOpenStock={(query) => openStockPanel("stock", query)}
+          onOpenStockVideos={(query) => openStockPanel("stock-videos", query)}
           onOpenQrCode={() => setActivePanel("qrcode")}
         />
       )}
       {activePanel === "text" && <TextPanel onClose={() => setActivePanel(null)} />}
       {activePanel === "stock" && (
-        <StockPhotosPanel onClose={() => setActivePanel(null)} />
+        <StockPhotosPanel onClose={() => setActivePanel(null)} initialQuery={stockInitialQuery} />
+      )}
+      {activePanel === "stock-videos" && (
+        <StockVideosPanel onClose={() => setActivePanel(null)} initialQuery={stockInitialQuery} />
       )}
       {activePanel === "qrcode" && (
         <QRCodePanel onClose={() => setActivePanel(null)} />

@@ -24,7 +24,14 @@ body {
 }
 
 .workspace-bg {
-  background-color: #f4f1fa;
-  background-image: radial-gradient(rgba(139, 92, 246, 0.18) 1px, transparent 1px);
-  background-size: 20px 20px;
+  background-color: #eeeef2;
+}
+
+/* Canva scrolls its canvas area without ever showing a scrollbar. */
+.hide-scrollbar {
+  scrollbar-width: none;
+}
+
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
 }

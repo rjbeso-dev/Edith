@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   AlignCenter,
   AlignLeft,
@@ -20,11 +20,9 @@ import {
   Strikethrough,
   Underline,
 } from "lucide-react";
-import { useEditorStore } from "@/lib/store/editorStore";
-import { GOOGLE_FONTS, loadGoogleFont } from "@/lib/fonts/googleFonts";
-
-const FONT_FAMILIES = ["Arial", "Georgia", "Times New Roman", "Courier New", "Verdana"];
-const GOOGLE_FONT_SET: ReadonlySet<string> = new Set(GOOGLE_FONTS);
+import { useEditorStore, type SelectedObjectSnapshot } from "@/lib/store/editorStore";
+import ColorPicker from "@/components/editor/ColorPicker";
+import FontSelect from "@/components/editor/FontSelect";
 
 const ALIGN_OPTIONS = [
   { value: "left", icon: AlignLeft },
@@ -37,7 +35,69 @@ const TOGGLE_BUTTON_ACTIVE = "border-violet-500 bg-violet-600 text-white";
 const TOGGLE_BUTTON_INACTIVE =
   "border-transparent text-slate-600 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700";
 
-type PopoverId = "spacing" | "opacity" | "case" | "position";
+// Only presets achievable with a single Fabric Textbox's own properties
+// (fill/stroke/shadow/textBackgroundColor) made the cut, since anything
+// needing layered duplicate copies of the text (echo, splice, a glitch RGB
+// split) would mean wrapping it in a Group - which is exactly what breaks
+// double-click editing, per the font-combo fix earlier.
+const TEXT_EFFECT_PRESETS: {
+  id: string;
+  label: string;
+  previewStyle: (fill: string) => CSSProperties;
+  apply: (fill: string) => Partial<SelectedObjectSnapshot>;
+}[] = [
+  {
+    id: "none",
+    label: "None",
+    previewStyle: (fill) => ({ color: fill }),
+    apply: () => ({ shadow: null, strokeWidth: 0, textBackgroundColor: "" }),
+  },
+  {
+    id: "drop",
+    label: "Drop",
+    previewStyle: (fill) => ({ color: fill, textShadow: "2px 2px 4px rgba(0,0,0,0.45)" }),
+    apply: () => ({ shadow: { color: "#000000", blur: 6, offsetX: 3, offsetY: 3 }, strokeWidth: 0, textBackgroundColor: "" }),
+  },
+  {
+    id: "glow",
+    label: "Glow",
+    previewStyle: (fill) => ({ color: fill, textShadow: `0 0 10px ${fill}` }),
+    apply: (fill) => ({ shadow: { color: fill, blur: 20, offsetX: 0, offsetY: 0 }, strokeWidth: 0, textBackgroundColor: "" }),
+  },
+  {
+    id: "outline",
+    label: "Outline",
+    previewStyle: (fill) => ({ color: "#FFFFFF", WebkitTextStroke: `1.5px ${fill}` }) as CSSProperties,
+    apply: (fill) => ({ stroke: fill, strokeWidth: 2, shadow: null, textBackgroundColor: "" }),
+  },
+  {
+    id: "hollow",
+    label: "Hollow",
+    previewStyle: (fill) => ({ color: "transparent", WebkitTextStroke: `1.5px ${fill}` }) as CSSProperties,
+    apply: (fill) => ({ fill: "transparent", stroke: fill, strokeWidth: 2, shadow: null, textBackgroundColor: "" }),
+  },
+  {
+    id: "background",
+    label: "Background",
+    previewStyle: (fill) => ({ color: fill, backgroundColor: "#EDE9FE", padding: "1px 5px", borderRadius: 4 }),
+    apply: () => ({ textBackgroundColor: "#EDE9FE", shadow: null, strokeWidth: 0 }),
+  },
+  {
+    id: "neon",
+    label: "Neon",
+    previewStyle: (fill) =>
+      ({ color: "#FFFFFF", WebkitTextStroke: `1px ${fill}`, textShadow: `0 0 6px ${fill}, 0 0 14px ${fill}` }) as CSSProperties,
+    apply: (fill) => ({
+      fill: "#FFFFFF",
+      stroke: fill,
+      strokeWidth: 1.5,
+      shadow: { color: fill, blur: 20, offsetX: 0, offsetY: 0 },
+      textBackgroundColor: "",
+    }),
+  },
+];
+
+type PopoverId = "spacing" | "opacity" | "case" | "position" | "effects";
 
 export default function SelectionToolbar() {
   const selected = useEditorStore((state) => state.selected);
@@ -75,18 +135,6 @@ export default function SelectionToolbar() {
   const isItalic = selected.fontStyle === "italic";
   const togglePopover = (id: PopoverId) => setOpenPopover((current) => (current === id ? null : id));
 
-  const handleFontChange = (e: ChangeEvent<HTMLSelectElement>) => {
-    const fontFamily = e.target.value;
-    updateSelected({ fontFamily });
-    if (GOOGLE_FONT_SET.has(fontFamily)) {
-      loadGoogleFont(fontFamily).then(() => {
-        if (useEditorStore.getState().selected?.fontFamily === fontFamily) {
-          updateSelected({ fontFamily });
-        }
-      });
-    }
-  };
-
   return (
     <div
       ref={containerRef}
@@ -94,26 +142,11 @@ export default function SelectionToolbar() {
     >
       {isText && (
         <>
-          <select
-            value={selected.fontFamily}
-            onChange={handleFontChange}
-            className="h-8 shrink-0 rounded-lg border border-slate-200 px-2 text-sm text-slate-700 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
-          >
-            <optgroup label="Web safe">
-              {FONT_FAMILIES.map((font) => (
-                <option key={font} value={font}>
-                  {font}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="Google Fonts">
-              {GOOGLE_FONTS.map((font) => (
-                <option key={font} value={font}>
-                  {font}
-                </option>
-              ))}
-            </optgroup>
-          </select>
+          <FontSelect
+            className="w-40"
+            value={selected.fontFamily ?? ""}
+            onChange={(fontFamily) => updateSelected({ fontFamily })}
+          />
 
           <input
             type="number"
@@ -127,15 +160,7 @@ export default function SelectionToolbar() {
         </>
       )}
 
-      <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-full border border-slate-200">
-        <input
-          type="color"
-          value={selected.fill ?? "#000000"}
-          onChange={(e) => updateSelected({ fill: e.target.value })}
-          title="Color"
-          className="absolute -left-1 -top-1 h-10 w-10 cursor-pointer"
-        />
-      </div>
+      <ColorPicker variant="swatch" label="Color" value={selected.fill ?? "#000000"} onChange={(hex) => updateSelected({ fill: hex })} />
 
       {isText && (
         <>
@@ -307,18 +332,59 @@ export default function SelectionToolbar() {
         )}
       </div>
 
-      <button
-        type="button"
-        onClick={() => updateSelected({ shadow: selected.shadow ? null : { color: "#000000", blur: 10, offsetX: 5, offsetY: 5 } })}
-        aria-pressed={selected.shadow !== null}
-        title="Effects"
-        className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium transition-colors ${
-          selected.shadow !== null ? TOGGLE_BUTTON_ACTIVE : TOGGLE_BUTTON_INACTIVE
-        }`}
-      >
-        <Sparkles className="h-4 w-4" />
-        Effects
-      </button>
+      {isText ? (
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => togglePopover("effects")}
+            title="Effects"
+            className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium transition-colors ${
+              openPopover === "effects" ? TOGGLE_BUTTON_ACTIVE : TOGGLE_BUTTON_INACTIVE
+            }`}
+          >
+            <Sparkles className="h-4 w-4" />
+            Effects
+          </button>
+          {openPopover === "effects" && (
+            <div className="absolute left-0 top-full z-10 mt-2 w-60 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+              <div className="grid grid-cols-3 gap-2">
+                {TEXT_EFFECT_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      updateSelected(preset.apply(selected.fill ?? "#000000"));
+                      setOpenPopover(null);
+                    }}
+                    className="flex flex-col items-center gap-1.5 rounded-lg border border-slate-200 p-2 transition-colors hover:border-violet-300 hover:bg-violet-50"
+                  >
+                    <span
+                      className="flex h-10 w-full items-center justify-center rounded bg-slate-50 text-lg font-bold"
+                      style={preset.previewStyle(selected.fill ?? "#000000")}
+                    >
+                      Ag
+                    </span>
+                    <span className="text-[11px] font-medium text-slate-600">{preset.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => updateSelected({ shadow: selected.shadow ? null : { color: "#000000", blur: 10, offsetX: 5, offsetY: 5 } })}
+          aria-pressed={selected.shadow !== null}
+          title="Effects"
+          className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium transition-colors ${
+            selected.shadow !== null ? TOGGLE_BUTTON_ACTIVE : TOGGLE_BUTTON_INACTIVE
+          }`}
+        >
+          <Sparkles className="h-4 w-4" />
+          Effects
+        </button>
+      )}
 
       <div className="relative">
         <button
