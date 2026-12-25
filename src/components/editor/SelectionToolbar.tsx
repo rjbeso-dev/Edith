@@ -7,15 +7,11 @@ import {
   AlignRight,
   AlignVerticalSpaceAround,
   Bold,
-  BringToFront,
   CaseSensitive,
   Droplet,
   Italic,
   Layers,
   List,
-  MoveDown,
-  MoveUp,
-  SendToBack,
   Sparkles,
   Strikethrough,
   Underline,
@@ -23,6 +19,7 @@ import {
 import { useEditorStore, type SelectedObjectSnapshot } from "@/lib/store/editorStore";
 import ColorPicker from "@/components/editor/ColorPicker";
 import FontSelect from "@/components/editor/FontSelect";
+import PositionPanel from "@/components/editor/PositionPanel";
 
 const ALIGN_OPTIONS = [
   { value: "left", icon: AlignLeft },
@@ -30,10 +27,10 @@ const ALIGN_OPTIONS = [
   { value: "right", icon: AlignRight },
 ] as const;
 
-const TOGGLE_BUTTON_BASE = "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors";
-const TOGGLE_BUTTON_ACTIVE = "border-violet-500 bg-violet-600 text-white";
-const TOGGLE_BUTTON_INACTIVE =
-  "border-transparent text-slate-600 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700";
+const TOGGLE_BUTTON_BASE =
+  "flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors";
+const TOGGLE_BUTTON_ACTIVE = "bg-brand-tint text-brand";
+const TOGGLE_BUTTON_INACTIVE = "text-ink-2 hover:bg-subtle hover:text-ink active:bg-pressed";
 
 // Only presets achievable with a single Fabric Textbox's own properties
 // (fill/stroke/shadow/textBackgroundColor) made the cut, since anything
@@ -104,10 +101,6 @@ export default function SelectionToolbar() {
   const updateSelected = useEditorStore((state) => state.updateSelected);
   const setTextCase = useEditorStore((state) => state.setTextCase);
   const toggleBulletList = useEditorStore((state) => state.toggleBulletList);
-  const bringForward = useEditorStore((state) => state.bringForward);
-  const sendBackward = useEditorStore((state) => state.sendBackward);
-  const bringToFront = useEditorStore((state) => state.bringToFront);
-  const sendToBack = useEditorStore((state) => state.sendToBack);
 
   const [openPopover, setOpenPopover] = useState<PopoverId | null>(null);
   const [lastSelectedId, setLastSelectedId] = useState(selected?.id);
@@ -138,7 +131,7 @@ export default function SelectionToolbar() {
   return (
     <div
       ref={containerRef}
-      className="flex h-12 shrink-0 items-center gap-1 overflow-visible border-b border-slate-200 bg-white px-3 shadow-sm"
+      className="thin-scrollbar flex h-12 shrink-0 items-center gap-1.5 overflow-x-auto overflow-y-visible border-b border-hairline bg-surface px-3"
     >
       {isText && (
         <>
@@ -153,10 +146,10 @@ export default function SelectionToolbar() {
             min={1}
             value={selected.fontSize}
             onChange={(e) => updateSelected({ fontSize: Number(e.target.value) })}
-            className="h-8 w-14 shrink-0 rounded-lg border border-slate-200 px-2 text-center text-sm text-slate-700 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+            className="h-8 w-14 shrink-0 rounded-lg border border-hairline px-2 text-center text-sm text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
           />
 
-          <div className="mx-1 h-6 w-px shrink-0 bg-slate-200" />
+          <div className="mx-1 h-6 w-px shrink-0 bg-hairline" />
         </>
       )}
 
@@ -164,7 +157,7 @@ export default function SelectionToolbar() {
 
       {isText && (
         <>
-          <div className="mx-1 h-6 w-px shrink-0 bg-slate-200" />
+          <div className="mx-1 h-6 w-px shrink-0 bg-hairline" />
 
           <button
             type="button"
@@ -213,7 +206,7 @@ export default function SelectionToolbar() {
               <CaseSensitive className="h-4 w-4" />
             </button>
             {openPopover === "case" && (
-              <div className="absolute left-0 top-full z-10 mt-2 w-36 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+              <div className="absolute left-0 top-full z-10 mt-2 w-36 rounded-xl border border-hairline bg-white p-1 shadow-lg">
                 {(["uppercase", "lowercase", "capitalize"] as const).map((mode) => (
                   <button
                     key={mode}
@@ -222,7 +215,7 @@ export default function SelectionToolbar() {
                       setTextCase(mode);
                       setOpenPopover(null);
                     }}
-                    className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-sm capitalize text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-700"
+                    className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-sm capitalize text-ink transition-colors hover:bg-subtle hover:text-ink"
                   >
                     {mode}
                   </button>
@@ -265,11 +258,11 @@ export default function SelectionToolbar() {
               <AlignVerticalSpaceAround className="h-4 w-4" />
             </button>
             {openPopover === "spacing" && (
-              <div className="absolute left-0 top-full z-10 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+              <div className="absolute left-0 top-full z-10 mt-2 w-56 rounded-xl border border-hairline bg-white p-3 shadow-lg">
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-slate-500">Letter spacing</span>
-                    <span className="text-xs text-slate-400">{selected.charSpacing ?? 0}</span>
+                    <span className="text-xs text-ink-2">Letter spacing</span>
+                    <span className="text-xs text-ink-3">{selected.charSpacing ?? 0}</span>
                   </div>
                   <input
                     type="range"
@@ -278,13 +271,13 @@ export default function SelectionToolbar() {
                     step={10}
                     value={selected.charSpacing ?? 0}
                     onChange={(e) => updateSelected({ charSpacing: Number(e.target.value) })}
-                    className="w-full accent-violet-600"
+                    className="w-full accent-brand"
                   />
                 </div>
                 <div className="mt-3 flex flex-col gap-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-slate-500">Line height</span>
-                    <span className="text-xs text-slate-400">{(selected.lineHeight ?? 1.16).toFixed(2)}</span>
+                    <span className="text-xs text-ink-2">Line height</span>
+                    <span className="text-xs text-ink-3">{(selected.lineHeight ?? 1.16).toFixed(2)}</span>
                   </div>
                   <input
                     type="range"
@@ -293,7 +286,7 @@ export default function SelectionToolbar() {
                     step={0.05}
                     value={selected.lineHeight ?? 1.16}
                     onChange={(e) => updateSelected({ lineHeight: Number(e.target.value) })}
-                    className="w-full accent-violet-600"
+                    className="w-full accent-brand"
                   />
                 </div>
               </div>
@@ -302,7 +295,7 @@ export default function SelectionToolbar() {
         </>
       )}
 
-      <div className="mx-1 h-6 w-px shrink-0 bg-slate-200" />
+      <div className="mx-1 h-6 w-px shrink-0 bg-hairline" />
 
       <div className="relative">
         <button
@@ -314,10 +307,10 @@ export default function SelectionToolbar() {
           <Droplet className="h-4 w-4" />
         </button>
         {openPopover === "opacity" && (
-          <div className="absolute left-0 top-full z-10 mt-2 w-52 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+          <div className="absolute left-0 top-full z-10 mt-2 w-52 rounded-xl border border-hairline bg-white p-3 shadow-lg">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-500">Opacity</span>
-              <span className="text-xs text-slate-400">{Math.round(selected.opacity * 100)}%</span>
+              <span className="text-xs text-ink-2">Opacity</span>
+              <span className="text-xs text-ink-3">{Math.round(selected.opacity * 100)}%</span>
             </div>
             <input
               type="range"
@@ -326,7 +319,7 @@ export default function SelectionToolbar() {
               step={0.01}
               value={selected.opacity}
               onChange={(e) => updateSelected({ opacity: Number(e.target.value) })}
-              className="mt-2 w-full accent-violet-600"
+              className="mt-2 w-full accent-brand"
             />
           </div>
         )}
@@ -346,7 +339,7 @@ export default function SelectionToolbar() {
             Effects
           </button>
           {openPopover === "effects" && (
-            <div className="absolute left-0 top-full z-10 mt-2 w-60 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+            <div className="absolute left-0 top-full z-10 mt-2 w-60 rounded-xl border border-hairline bg-white p-3 shadow-lg">
               <div className="grid grid-cols-3 gap-2">
                 {TEXT_EFFECT_PRESETS.map((preset) => (
                   <button
@@ -356,15 +349,15 @@ export default function SelectionToolbar() {
                       updateSelected(preset.apply(selected.fill ?? "#000000"));
                       setOpenPopover(null);
                     }}
-                    className="flex flex-col items-center gap-1.5 rounded-lg border border-slate-200 p-2 transition-colors hover:border-violet-300 hover:bg-violet-50"
+                    className="flex flex-col items-center gap-1.5 rounded-lg border border-hairline p-2 transition-colors hover:border-brand hover:bg-subtle"
                   >
                     <span
-                      className="flex h-10 w-full items-center justify-center rounded bg-slate-50 text-lg font-bold"
+                      className="flex h-10 w-full items-center justify-center rounded bg-subtle text-lg font-bold"
                       style={preset.previewStyle(selected.fill ?? "#000000")}
                     >
                       Ag
                     </span>
-                    <span className="text-[11px] font-medium text-slate-600">{preset.label}</span>
+                    <span className="text-[11px] font-medium text-ink-2">{preset.label}</span>
                   </button>
                 ))}
               </div>
@@ -391,7 +384,7 @@ export default function SelectionToolbar() {
           type="button"
           onClick={() => togglePopover("position")}
           title="Position"
-          className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium transition-colors ${
+          className={`flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium transition-colors ${
             openPopover === "position" ? TOGGLE_BUTTON_ACTIVE : TOGGLE_BUTTON_INACTIVE
           }`}
         >
@@ -399,54 +392,12 @@ export default function SelectionToolbar() {
           Position
         </button>
         {openPopover === "position" && (
-          <div className="absolute right-0 top-full z-10 mt-2 w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
-            <button
-              type="button"
-              onClick={() => {
-                bringToFront();
-                setOpenPopover(null);
-              }}
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-700"
-            >
-              <BringToFront className="h-4 w-4" />
-              Bring to front
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                bringForward();
-                setOpenPopover(null);
-              }}
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-700"
-            >
-              <MoveUp className="h-4 w-4" />
-              Forward
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                sendBackward();
-                setOpenPopover(null);
-              }}
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-700"
-            >
-              <MoveDown className="h-4 w-4" />
-              Backward
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                sendToBack();
-                setOpenPopover(null);
-              }}
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-700"
-            >
-              <SendToBack className="h-4 w-4" />
-              Send to back
-            </button>
+          <div className="popover absolute right-0 top-full z-20 mt-2 w-64 p-3">
+            <PositionPanel />
           </div>
         )}
       </div>
+
     </div>
   );
 }

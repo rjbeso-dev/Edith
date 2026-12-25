@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Loader2, X } from "lucide-react";
 import { useDesignStore } from "@/lib/store/designStore";
 import type { PageData } from "@/lib/storage/designsRepo";
+import PresentSlide from "@/components/editor/PresentSlide";
 
 interface Slide {
   page: PageData;
@@ -99,7 +100,8 @@ export default function PresentMode({ onClose }: { onClose: () => void }) {
       className="fixed inset-0 z-50 flex flex-col bg-black"
       onClick={(e) => {
         // Click anywhere but the controls advances, like Canva's present mode.
-        if (e.target === e.currentTarget || (e.target as HTMLElement).tagName === "IMG") goNext();
+        const tag = (e.target as HTMLElement).tagName;
+        if (e.target === e.currentTarget || tag === "IMG" || tag === "CANVAS" || tag === "DIV") goNext();
       }}
     >
       <div className="flex shrink-0 items-center justify-between px-4 py-3">
@@ -121,14 +123,11 @@ export default function PresentMode({ onClose }: { onClose: () => void }) {
         {!slides ? (
           <Loader2 className="h-6 w-6 animate-spin text-white/50" />
         ) : current ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <PresentSlide
             key={current.page.id}
-            src={current.dataUrl}
-            alt={`Slide ${index + 1}`}
-            className={`max-h-full max-w-full object-contain shadow-2xl transition-opacity duration-200 ${
-              slideVisible ? "opacity-100" : "opacity-0"
-            }`}
+            page={current.page}
+            fallbackDataUrl={current.dataUrl}
+            visible={slideVisible}
           />
         ) : null}
 

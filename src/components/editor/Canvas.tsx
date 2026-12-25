@@ -297,13 +297,13 @@ export default function Canvas() {
     <div ref={wrapperRef} className="relative w-full h-full flex flex-col select-none">
       <div className="flex shrink-0" style={{ height: RULER_SIZE }}>
         <div
-          className="shrink-0 border-b border-r border-gray-100 bg-white"
+          className="shrink-0 border-b border-r border-hairline bg-white"
           style={{ width: RULER_SIZE, height: RULER_SIZE }}
         />
         <div
           ref={hRulerRef}
           onMouseDown={handleHorizontalRulerMouseDown}
-          className="relative flex-1 overflow-hidden border-b border-gray-100 bg-white cursor-ns-resize"
+          className="relative flex-1 overflow-hidden border-b border-hairline bg-white cursor-ns-resize"
         >
           <RulerTicks orientation="horizontal" viewport={viewport} />
         </div>
@@ -312,7 +312,7 @@ export default function Canvas() {
         <div
           ref={vRulerRef}
           onMouseDown={handleVerticalRulerMouseDown}
-          className="relative shrink-0 overflow-hidden border-r border-gray-100 bg-white cursor-ew-resize"
+          className="relative shrink-0 overflow-hidden border-r border-hairline bg-white cursor-ew-resize"
           style={{ width: RULER_SIZE }}
         >
           <RulerTicks orientation="vertical" viewport={viewport} />

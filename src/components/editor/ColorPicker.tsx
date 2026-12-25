@@ -82,7 +82,7 @@ export default function ColorPicker({ value, onChange, label = "Color", variant 
           onClick={() => setOpen((o) => !o)}
           title={label}
           aria-label={label}
-          className="h-8 w-8 shrink-0 rounded-full border border-slate-200 shadow-sm"
+          className="h-8 w-8 shrink-0 rounded-full border border-hairline shadow-sm"
           style={{ backgroundColor: value }}
         />
       ) : (
@@ -91,21 +91,21 @@ export default function ColorPicker({ value, onChange, label = "Color", variant 
           onClick={() => setOpen((o) => !o)}
           title={label}
           aria-label={label}
-          className="flex h-8 w-full items-center gap-2 rounded-lg border border-slate-200 px-2 text-left transition-colors hover:border-violet-300"
+          className="flex h-8 w-full items-center gap-2 rounded-lg border border-hairline px-2 text-left transition-colors hover:border-brand"
         >
           <span
-            className="h-5 w-5 shrink-0 rounded border border-slate-200"
+            className="h-5 w-5 shrink-0 rounded border border-hairline"
             style={{ backgroundColor: value }}
           />
-          <span className="text-sm uppercase text-slate-700">{displayHex}</span>
+          <span className="text-sm uppercase text-ink">{displayHex}</span>
         </button>
       )}
 
       {open && (
-        <div className="absolute left-0 top-full z-20 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+        <div className="absolute left-0 top-full z-20 mt-2 w-56 rounded-xl border border-hairline bg-white p-3 shadow-lg">
           <div className="mb-3 flex items-center gap-2">
             <div
-              className="h-8 w-8 shrink-0 rounded-lg border border-slate-200"
+              className="h-8 w-8 shrink-0 rounded-lg border border-hairline"
               style={{ backgroundColor: normalizeHex(hexInput) ?? displayHex }}
             />
             <input
@@ -115,14 +115,14 @@ export default function ColorPicker({ value, onChange, label = "Color", variant 
               onBlur={() => setHexInput(displayHex)}
               spellCheck={false}
               placeholder="#000000"
-              className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2 py-1.5 text-sm uppercase text-slate-700 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+              className="min-w-0 flex-1 rounded-lg border border-hairline px-2 py-1.5 text-sm uppercase text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
             />
             <button
               type="button"
               onClick={() => nativeInputRef.current?.click()}
               title="Custom color"
               aria-label="Custom color"
-              className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200"
+              className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-hairline"
               style={{ background: "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)" }}
             >
               <input
@@ -144,7 +144,7 @@ export default function ColorPicker({ value, onChange, label = "Color", variant 
                 aria-label={swatch}
                 aria-pressed={value.toUpperCase() === swatch}
                 className={`h-6 w-6 rounded-full border transition-transform hover:scale-110 ${
-                  value.toUpperCase() === swatch ? "border-violet-500 ring-2 ring-violet-200" : "border-slate-200"
+                  value.toUpperCase() === swatch ? "border-brand ring-2 ring-brand" : "border-hairline"
                 }`}
                 style={{ backgroundColor: swatch }}
               />

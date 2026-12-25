@@ -1,11 +1,26 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Download, FolderOpen, Loader2, Maximize2, Play, Redo2, Save, Search, Undo2 } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  Download,
+  FilePlus2,
+  FolderOpen,
+  Loader2,
+  Maximize2,
+  Play,
+  Redo2,
+  Replace,
+  Save,
+  Search,
+  Undo2,
+} from "lucide-react";
 import { useEditorStore } from "@/lib/store/editorStore";
 import { useDesignStore } from "@/lib/store/designStore";
 import DesignGallery from "@/components/editor/DesignGallery";
 import ExportModal from "@/components/editor/ExportModal";
+import FindReplaceModal from "@/components/editor/FindReplaceModal";
 import PresentMode from "@/components/editor/PresentMode";
 
 const SAVED_FLASH_MS = 1500;
@@ -69,13 +84,22 @@ export default function TopBar() {
 
   const saveCurrentDesign = useDesignStore((state) => state.saveCurrentDesign);
   const currentDesignName = useDesignStore((state) => state.currentDesignName);
+  const setCurrentDesignName = useDesignStore((state) => state.setCurrentDesignName);
+  const startNewDesign = useDesignStore((state) => state.startNewDesign);
 
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [sizeMenuOpen, setSizeMenuOpen] = useState(false);
   const [customMode, setCustomMode] = useState(false);
   const [customWidth, setCustomWidth] = useState(String(canvasSize.width));
   const [customHeight, setCustomHeight] = useState(String(canvasSize.height));
   const [sizeQuery, setSizeQuery] = useState("");
-  const menuRef = useRef<HTMLDivElement | null>(null);
+  const sizeMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const [fileMenuOpen, setFileMenuOpen] = useState(false);
+  const fileMenuRef = useRef<HTMLDivElement | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [lastDesignName, setLastDesignName] = useState(currentDesignName);
+  const [nameDraft, setNameDraft] = useState(currentDesignName);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
 
   const filteredCategories = useMemo(() => {
     const trimmed = sizeQuery.trim().toLowerCase();
@@ -89,26 +113,52 @@ export default function TopBar() {
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [findReplaceOpen, setFindReplaceOpen] = useState(false);
   const [presentOpen, setPresentOpen] = useState(false);
 
   const activePreset = SIZE_PRESETS.find(
-    (preset) =>
-      preset.width === canvasSize.width && preset.height === canvasSize.height,
+    (preset) => preset.width === canvasSize.width && preset.height === canvasSize.height,
   );
-  const sizeLabel = activePreset
-    ? activePreset.label
-    : `Custom (${canvasSize.width}×${canvasSize.height})`;
+  const sizeLabel = activePreset ? activePreset.label : "Custom size";
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setMenuOpen(false);
+      const target = event.target as Node;
+      if (sizeMenuRef.current && !sizeMenuRef.current.contains(target)) {
+        setSizeMenuOpen(false);
         setCustomMode(false);
+      }
+      if (fileMenuRef.current && !fileMenuRef.current.contains(target)) {
+        setFileMenuOpen(false);
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  // The name can change from outside the top bar (opening a saved design,
+  // starting a new one), so the draft has to follow it whenever we are not
+  // mid-edit - otherwise clicking rename would reopen the previous name.
+  if (!renaming && currentDesignName !== lastDesignName) {
+    setLastDesignName(currentDesignName);
+    setNameDraft(currentDesignName);
+  }
+
+  function beginRename() {
+    setNameDraft(currentDesignName);
+    setRenaming(true);
+    // Focus after the input exists.
+    requestAnimationFrame(() => {
+      nameInputRef.current?.focus();
+      nameInputRef.current?.select();
+    });
+  }
+
+  function commitRename() {
+    const trimmed = nameDraft.trim();
+    if (trimmed) setCurrentDesignName(trimmed);
+    setRenaming(false);
+  }
 
   function openCustom() {
     setCustomWidth(String(canvasSize.width));
@@ -122,7 +172,7 @@ export default function TopBar() {
     if (!Number.isFinite(width) || !Number.isFinite(height)) return;
     if (width <= 0 || height <= 0) return;
     setCanvasSize(width, height);
-    setMenuOpen(false);
+    setSizeMenuOpen(false);
     setCustomMode(false);
   }
 
@@ -139,78 +189,174 @@ export default function TopBar() {
   }
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm">
-      <div className="flex items-center gap-6">
-        <div className="flex items-center gap-2">
-          <span className="bg-gradient-to-r from-violet-600 to-fuchsia-500 bg-clip-text text-xl font-bold tracking-tight text-transparent">
-            Edith
-          </span>
-          <span className="text-slate-300">/</span>
-          <span
-            title={currentDesignName}
-            className="max-w-[16rem] truncate text-sm text-slate-500"
-          >
-            {currentDesignName}
-          </span>
-        </div>
-        <div className="relative" ref={menuRef}>
+    <header className="flex h-14 shrink-0 items-center justify-between border-b border-hairline bg-surface px-3">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="pl-1 text-lg font-semibold tracking-tight text-ink">Edith</span>
+        <div className="h-5 w-px shrink-0 bg-hairline" />
+
+        <div className="relative flex min-w-0 items-center" ref={fileMenuRef}>
+          {renaming ? (
+            <input
+              ref={nameInputRef}
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              onBlur={commitRename}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") commitRename();
+                if (e.key === "Escape") setRenaming(false);
+              }}
+              aria-label="Design name"
+              className="h-8 w-56 rounded-lg border border-brand bg-surface px-2 text-sm text-ink outline-none ring-2 ring-brand/15"
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={beginRename}
+              title="Rename design"
+              className="flex h-8 min-w-0 items-center rounded-lg px-2 text-sm text-ink transition-colors hover:bg-subtle"
+            >
+              <span className="max-w-[14rem] truncate">{currentDesignName}</span>
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => setMenuOpen((open) => !open)}
-            title={sizeLabel}
-            className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 active:bg-violet-100"
+            onClick={() => setFileMenuOpen((open) => !open)}
+            title="File menu"
+            aria-label="File menu"
+            aria-expanded={fileMenuOpen}
+            className="flex h-8 w-6 shrink-0 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-subtle hover:text-ink"
           >
-            <Maximize2 className="h-3.5 w-3.5 text-slate-400" />
-            Resize
+            <ChevronDown className="h-3.5 w-3.5" />
           </button>
-          {menuOpen && (
-            <div className="absolute left-0 top-full z-10 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+
+          {fileMenuOpen && (
+            <div className="popover absolute left-0 top-full z-20 mt-1.5 w-52 p-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setFileMenuOpen(false);
+                  beginRename();
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm text-ink transition-colors hover:bg-subtle"
+              >
+                Rename
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFileMenuOpen(false);
+                  startNewDesign();
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm text-ink transition-colors hover:bg-subtle"
+              >
+                <FilePlus2 className="h-4 w-4 text-ink-3" />
+                New design
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFileMenuOpen(false);
+                  setGalleryOpen(true);
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm text-ink transition-colors hover:bg-subtle"
+              >
+                <FolderOpen className="h-4 w-4 text-ink-3" />
+                My designs
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFileMenuOpen(false);
+                  setFindReplaceOpen(true);
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm text-ink transition-colors hover:bg-subtle"
+              >
+                <Replace className="h-4 w-4 text-ink-3" />
+                Find and replace
+              </button>
+              <div className="my-1 h-px bg-hairline" />
+              <button
+                type="button"
+                onClick={() => {
+                  setFileMenuOpen(false);
+                  void handleSave();
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm text-ink transition-colors hover:bg-subtle"
+              >
+                <Save className="h-4 w-4 text-ink-3" />
+                Save
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFileMenuOpen(false);
+                  setExportOpen(true);
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm text-ink transition-colors hover:bg-subtle"
+              >
+                <Download className="h-4 w-4 text-ink-3" />
+                Export
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="relative shrink-0" ref={sizeMenuRef}>
+          <button
+            type="button"
+            onClick={() => setSizeMenuOpen((open) => !open)}
+            title={`${sizeLabel} - click to resize`}
+            aria-expanded={sizeMenuOpen}
+            className="btn-outline"
+          >
+            <Maximize2 className="h-3.5 w-3.5 text-ink-3" />
+            {canvasSize.width} × {canvasSize.height}
+          </button>
+          {sizeMenuOpen && (
+            <div className="popover absolute left-0 top-full z-20 mt-1.5 w-64 p-1.5">
               {!customMode ? (
                 <>
                   <div className="px-1.5 pb-1.5">
                     <div className="relative">
-                      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-3" />
                       <input
                         type="text"
                         value={sizeQuery}
                         onChange={(e) => setSizeQuery(e.target.value)}
                         placeholder="Search sizes"
-                        className="w-full rounded-lg border border-slate-200 py-1.5 pl-8 pr-2 text-sm text-slate-700 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                        className="field pl-8"
                       />
                     </div>
                   </div>
-                  <div className="px-2.5 pb-1 text-xs text-slate-400">
-                    {sizeLabel} · {canvasSize.width}×{canvasSize.height}
-                  </div>
-                  <div className="max-h-72 overflow-y-auto">
+                  <div className="px-2.5 pb-1 text-xs text-ink-3">{sizeLabel}</div>
+                  <div className="thin-scrollbar max-h-72 overflow-y-auto">
                     {filteredCategories.length === 0 && (
-                      <p className="px-2.5 py-3 text-center text-xs text-slate-400">No sizes found.</p>
+                      <p className="px-2.5 py-3 text-center text-xs text-ink-3">No sizes found.</p>
                     )}
                     {filteredCategories.map((category) => (
                       <div key={category.label} className="mb-1">
-                        <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                        <div className="px-2.5 py-1 text-[11px] font-semibold text-ink-3">
                           {category.label}
                         </div>
                         {category.presets.map((preset) => {
                           const isActive =
-                            preset.width === canvasSize.width &&
-                            preset.height === canvasSize.height;
+                            preset.width === canvasSize.width && preset.height === canvasSize.height;
                           return (
                             <button
                               key={preset.label}
                               type="button"
                               onClick={() => {
                                 setCanvasSize(preset.width, preset.height);
-                                setMenuOpen(false);
+                                setSizeMenuOpen(false);
                               }}
                               className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors ${
                                 isActive
-                                  ? "bg-violet-50 text-violet-700"
-                                  : "text-slate-700 hover:bg-violet-50 hover:text-violet-700"
+                                  ? "bg-brand-tint font-medium text-brand"
+                                  : "text-ink hover:bg-subtle"
                               }`}
                             >
                               <span>{preset.label}</span>
-                              <span className="text-xs text-slate-400">
+                              <span className="text-xs tabular-nums text-ink-3">
                                 {preset.width}×{preset.height}
                               </span>
                             </button>
@@ -222,36 +368,34 @@ export default function TopBar() {
                   <button
                     type="button"
                     onClick={openCustom}
-                    className={`mt-1 flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors ${
-                      !activePreset
-                        ? "bg-violet-50 text-violet-700"
-                        : "text-slate-700 hover:bg-violet-50 hover:text-violet-700"
+                    className={`mt-1 flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors ${
+                      !activePreset ? "bg-brand-tint font-medium text-brand" : "text-ink hover:bg-subtle"
                     }`}
                   >
-                    Custom
+                    Custom size
                   </button>
                 </>
               ) : (
                 <div className="p-2">
                   <div className="mb-2 flex items-center gap-2">
-                    <label className="flex-1 text-xs text-slate-500">
+                    <label className="flex-1 text-xs text-ink-2">
                       Width
                       <input
                         type="number"
                         min={1}
                         value={customWidth}
                         onChange={(e) => setCustomWidth(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1 text-sm text-slate-900 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-100"
+                        className="field mt-1"
                       />
                     </label>
-                    <label className="flex-1 text-xs text-slate-500">
+                    <label className="flex-1 text-xs text-ink-2">
                       Height
                       <input
                         type="number"
                         min={1}
                         value={customHeight}
                         onChange={(e) => setCustomHeight(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1 text-sm text-slate-900 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-100"
+                        className="field mt-1"
                       />
                     </label>
                   </div>
@@ -259,14 +403,14 @@ export default function TopBar() {
                     <button
                       type="button"
                       onClick={() => setCustomMode(false)}
-                      className="flex-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50"
+                      className="btn-outline flex-1 justify-center"
                     >
                       Back
                     </button>
                     <button
                       type="button"
                       onClick={applyCustomSize}
-                      className="flex-1 rounded-xl bg-violet-600 px-2.5 py-1.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-violet-700"
+                      className="btn-primary h-8 flex-1 justify-center px-2.5"
                     >
                       Apply
                     </button>
@@ -277,18 +421,15 @@ export default function TopBar() {
           )}
         </div>
       </div>
-      <div className="flex items-center gap-1">
+
+      <div className="flex shrink-0 items-center gap-0.5">
         <button
           type="button"
           onClick={undo}
           disabled={!canUndo}
           title="Undo"
           aria-label="Undo"
-          className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
-            canUndo
-              ? "text-slate-700 hover:bg-violet-50 hover:text-violet-600 active:bg-violet-100"
-              : "cursor-not-allowed text-slate-300"
-          }`}
+          className="btn-icon"
         >
           <Undo2 className="h-4 w-4" />
         </button>
@@ -298,34 +439,27 @@ export default function TopBar() {
           disabled={!canRedo}
           title="Redo"
           aria-label="Redo"
-          className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
-            canRedo
-              ? "text-slate-700 hover:bg-violet-50 hover:text-violet-600 active:bg-violet-100"
-              : "cursor-not-allowed text-slate-300"
-          }`}
+          className="btn-icon"
         >
           <Redo2 className="h-4 w-4" />
         </button>
-        <div className="mx-2 h-5 w-px bg-slate-200" />
+        <div className="mx-1.5 h-5 w-px bg-hairline" />
         <button
           type="button"
           onClick={() => setGalleryOpen(true)}
-          title="My Designs"
-          className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-700 active:bg-violet-100"
+          title="My designs"
+          aria-label="My designs"
+          className="btn-icon"
         >
           <FolderOpen className="h-4 w-4" />
-          My Designs
         </button>
         <button
           type="button"
           onClick={handleSave}
           disabled={saveState === "saving"}
-          title="Save"
-          className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium transition-colors ${
-            saveState === "saved"
-              ? "text-emerald-600"
-              : "text-slate-700 hover:bg-violet-50 hover:text-violet-700 active:bg-violet-100"
-          } ${saveState === "saving" ? "cursor-not-allowed text-slate-400" : ""}`}
+          title={saveState === "saved" ? "Saved" : "Save"}
+          aria-label="Save"
+          className={`btn-icon ${saveState === "saved" ? "text-emerald-600 hover:text-emerald-600" : ""}`}
         >
           {saveState === "saving" ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -334,29 +468,30 @@ export default function TopBar() {
           ) : (
             <Save className="h-4 w-4" />
           )}
-          {saveState === "saving" ? "Saving..." : saveState === "saved" ? "Saved" : "Save"}
         </button>
         <button
           type="button"
           onClick={() => setPresentOpen(true)}
           title="Present full screen"
-          className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-700 active:bg-violet-100"
+          aria-label="Present full screen"
+          className="btn-icon"
         >
           <Play className="h-4 w-4" />
-          Present
         </button>
         <button
           type="button"
           onClick={() => setExportOpen(true)}
           title="Export"
-          className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-500 px-3 py-1.5 text-sm font-medium text-white shadow-md shadow-violet-500/25 transition-all hover:from-violet-500 hover:to-fuchsia-400 active:shadow-sm"
+          className="btn-primary ml-2"
         >
           <Download className="h-4 w-4" />
           Export
         </button>
       </div>
+
       {galleryOpen && <DesignGallery onClose={() => setGalleryOpen(false)} />}
       {exportOpen && <ExportModal onClose={() => setExportOpen(false)} />}
+      {findReplaceOpen && <FindReplaceModal onClose={() => setFindReplaceOpen(false)} />}
       {presentOpen && <PresentMode onClose={() => setPresentOpen(false)} />}
     </header>
   );

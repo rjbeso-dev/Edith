@@ -4,7 +4,10 @@ import {
   Rect,
   Textbox,
   Circle,
+  Ellipse,
   Line,
+  Path,
+  PencilBrush,
   Triangle,
   Polygon,
   FabricObject,
@@ -20,7 +23,20 @@ import {
 } from 'fabric'
 import { PDFDocument } from 'pdf-lib'
 
-FabricObject.customProperties = ['id', 'elementKind', 'tableRows', 'tableCols', 'tableRow', 'tableCol']
+FabricObject.customProperties = [
+  'id',
+  'elementKind',
+  'tableRows',
+  'tableCols',
+  'tableRow',
+  'tableCol',
+  'frameKind',
+  'animation',
+  // Fabric revives the curve Path itself, but the slider's own number is
+  // ours - without it here a reloaded design renders curved while the
+  // inspector reads 0.
+  'textCurve',
+]
 
 const MAX_HISTORY = 50
 const SNAP_PX = 8
@@ -73,6 +89,17 @@ const TABLE_CELL_FONT_SIZE = 16
 const TABLE_CELL_PADDING_X = 8
 const TABLE_MIN_ROWS = 1
 const TABLE_MIN_COLS = 1
+const FRAME_DEFAULT_SIZE = 320
+const FRAME_PLACEHOLDER_FILL = '#e4e4ea'
+const FRAME_PLACEHOLDER_STROKE = '#c9cad1'
+const DEFAULT_BRUSH_COLOR = '#1a1a1f'
+const DEFAULT_BRUSH_WIDTH = 6
+// Canva's curve slider runs from a full circle one way to a full circle the
+// other. Curvature is stored as that -100..100 percentage and converted to a
+// real arc radius at render time, so the same text reflows correctly when
+// its font size or content changes.
+export const MAX_TEXT_CURVE = 100
+const MIN_CURVE_RADIUS = 60
 const DUPLICATE_OFFSET = 20
 const NUDGE_HISTORY_DEBOUNCE_MS = 500
 
@@ -100,6 +127,106 @@ export interface SelectedObjectSnapshot {
   charSpacing?: number
   lineHeight?: number
   textBackgroundColor?: string
+  // Geometry, exposed so the Position panel can show and set exact values.
+  left: number
+  top: number
+  width: number
+  height: number
+  angle: number
+  flipX: boolean
+  flipY: boolean
+  // Rect corner radius (Canva's "corner rounding").
+  cornerRadius?: number
+  blendMode: BlendMode
+  // -100..100; 0 is straight text. Text objects only.
+  textCurve?: number
+  animation: ElementAnimation
+  frameKind?: FrameKind
+  isFrameFilled?: boolean
+}
+
+export type BlendMode =
+  | 'normal'
+  | 'multiply'
+  | 'screen'
+  | 'overlay'
+  | 'darken'
+  | 'lighten'
+  | 'color-dodge'
+  | 'color-burn'
+  | 'hard-light'
+  | 'soft-light'
+  | 'difference'
+  | 'exclusion'
+  | 'hue'
+  | 'saturation'
+  | 'color'
+  | 'luminosity'
+
+export const BLEND_MODES: BlendMode[] = [
+  'normal',
+  'multiply',
+  'screen',
+  'overlay',
+  'darken',
+  'lighten',
+  'color-dodge',
+  'color-burn',
+  'hard-light',
+  'soft-light',
+  'difference',
+  'exclusion',
+  'hue',
+  'saturation',
+  'color',
+  'luminosity',
+]
+
+export type ElementAnimation = 'none' | 'fade' | 'rise' | 'pan' | 'pop' | 'breathe'
+
+export const ELEMENT_ANIMATIONS: { id: ElementAnimation; label: string }[] = [
+  { id: 'none', label: 'None' },
+  { id: 'fade', label: 'Fade' },
+  { id: 'rise', label: 'Rise' },
+  { id: 'pan', label: 'Pan' },
+  { id: 'pop', label: 'Pop' },
+  { id: 'breathe', label: 'Breathe' },
+]
+
+export type FrameKind = 'rect' | 'rounded' | 'circle' | 'triangle' | 'diamond' | 'arch'
+
+export const FRAME_KINDS: { id: FrameKind; label: string }[] = [
+  { id: 'rect', label: 'Square' },
+  { id: 'rounded', label: 'Rounded' },
+  { id: 'circle', label: 'Circle' },
+  { id: 'triangle', label: 'Triangle' },
+  { id: 'diamond', label: 'Diamond' },
+  { id: 'arch', label: 'Arch' },
+]
+
+export type AlignTarget =
+  | 'left'
+  | 'center-h'
+  | 'right'
+  | 'top'
+  | 'center-v'
+  | 'bottom'
+
+export interface CopiedStyle {
+  fill?: string
+  stroke?: string
+  strokeWidth?: number
+  opacity?: number
+  shadow?: SelectedObjectSnapshot['shadow']
+  fontFamily?: string
+  fontSize?: number
+  fontWeight?: string | number
+  fontStyle?: string
+  textAlign?: string
+  underline?: boolean
+  linethrough?: boolean
+  charSpacing?: number
+  lineHeight?: number
 }
 
 export interface TextComboLine {
@@ -214,6 +341,53 @@ interface EditorState {
   beginImageCrop: () => void
   applyImageCrop: () => void
   cancelImageCrop: () => void
+
+  // How many objects the current selection covers; the Position panel needs
+  // this to decide whether aligning means "to the page" or "to each other".
+  selectionCount: number
+
+  // Page background (Canva's Background tab).
+  pageBackground: string
+  pageBackgroundImage: string | null
+  setPageBackground: (color: string) => void
+  setPageBackgroundImage: (url: string) => Promise<void>
+  removePageBackgroundImage: () => void
+
+  // Position & arrange.
+  flipSelected: (axis: 'x' | 'y') => void
+  alignSelected: (target: AlignTarget) => void
+  distributeSelected: (axis: 'horizontal' | 'vertical') => void
+  setSelectedGeometry: (
+    geometry: Partial<{ left: number; top: number; width: number; height: number; angle: number }>,
+  ) => void
+
+  // Freehand drawing.
+  isDrawingMode: boolean
+  brushColor: string
+  brushWidth: number
+  setDrawingMode: (enabled: boolean) => void
+  setBrush: (patch: { color?: string; width?: number }) => void
+
+  // Frames: shape-masked image placeholders.
+  addFrame: (kind: FrameKind) => void
+  fillSelectedFrame: (url: string) => Promise<boolean>
+
+  // Shape corner rounding and layer blending.
+  setCornerRadius: (radius: number) => void
+  setBlendMode: (mode: BlendMode) => void
+
+  // Copy formatting from one object onto another (Canva's paint roller).
+  copiedStyle: CopiedStyle | null
+  copyStyle: () => void
+  pasteStyle: () => void
+
+  // Text tools.
+  setTextCurve: (curvature: number) => void
+  replaceText: (find: string, replace: string, matchCase: boolean) => number
+  countTextMatches: (find: string, matchCase: boolean) => number
+
+  // Entry animations, replayed by present mode.
+  setElementAnimation: (animation: ElementAnimation) => void
 }
 
 let undoStack: string[] = []
@@ -375,6 +549,55 @@ function buildCrossPoints(armReach: number, barHalfThickness: number): { x: numb
     { x: -r, y: -t },
     { x: -t, y: -t },
   ]
+}
+
+// One geometry used for both the empty placeholder and the clipPath that
+// masks an image dropped into the frame, so a filled frame matches the
+// placeholder it replaced exactly.
+function buildFrameShape(kind: FrameKind, width: number, height: number): FabricObject {
+  const common = {
+    originX: 'center' as const,
+    originY: 'center' as const,
+    left: 0,
+    top: 0,
+  }
+
+  switch (kind) {
+    case 'circle':
+      return new Ellipse({ ...common, rx: width / 2, ry: height / 2 })
+    case 'rounded':
+      return new Rect({ ...common, width, height, rx: Math.min(width, height) * 0.12, ry: Math.min(width, height) * 0.12 })
+    case 'triangle':
+      return new Triangle({ ...common, width, height })
+    case 'diamond':
+      return new Polygon(
+        [
+          { x: 0, y: -height / 2 },
+          { x: width / 2, y: 0 },
+          { x: 0, y: height / 2 },
+          { x: -width / 2, y: 0 },
+        ],
+        common,
+      )
+    case 'arch': {
+      const halfWidth = width / 2
+      const halfHeight = height / 2
+      // The arch's semicircle can never be taller than the frame itself.
+      const radius = Math.min(halfWidth, height)
+      const shoulderY = -halfHeight + radius
+      const d = [
+        `M ${-halfWidth} ${halfHeight}`,
+        `L ${-halfWidth} ${shoulderY}`,
+        `A ${halfWidth} ${radius} 0 0 1 ${halfWidth} ${shoulderY}`,
+        `L ${halfWidth} ${halfHeight}`,
+        'Z',
+      ].join(' ')
+      return new Path(d, common)
+    }
+    case 'rect':
+    default:
+      return new Rect({ ...common, width, height })
+  }
 }
 
 function buildTableChildren(
@@ -640,8 +863,54 @@ function buildShadowSnapshot(shadow: Shadow | null): SelectedObjectSnapshot['sha
   }
 }
 
+function normalizeBlendMode(value: unknown): BlendMode {
+  if (typeof value !== 'string') return 'normal'
+  return (BLEND_MODES as string[]).includes(value) ? (value as BlendMode) : 'normal'
+}
+
+function normalizeAnimation(value: unknown): ElementAnimation {
+  if (typeof value !== 'string') return 'none'
+  return ELEMENT_ANIMATIONS.some((entry) => entry.id === value)
+    ? (value as ElementAnimation)
+    : 'none'
+}
+
+function isTextObject(obj: FabricObject): boolean {
+  return obj.type === 'textbox' || obj.type === 'i-text' || obj.type === 'text'
+}
+
+// The curvature percentage is kept on the object so the slider can show the
+// current value; the Path that actually bends the glyphs is derived from it.
+function readTextCurve(obj: FabricObject): number {
+  const raw = obj as unknown as { textCurve?: unknown }
+  return typeof raw.textCurve === 'number' ? raw.textCurve : 0
+}
+
+// An arc wide enough to seat `width` pixels of text at the given curvature.
+// Positive curvature bulges upward (text rides the top of the circle),
+// negative downward, matching Canva's slider direction.
+function buildCurvePath(width: number, curvature: number): string {
+  const magnitude = Math.min(Math.abs(curvature), MAX_TEXT_CURVE) / MAX_TEXT_CURVE
+  // At full curvature the text wraps most of a circle whose circumference is
+  // the text's own width; at low curvature the radius grows towards a line.
+  const radius = Math.max(MIN_CURVE_RADIUS, width / (2 * Math.PI * magnitude))
+  const sweepAngle = width / radius
+  const startAngle = -Math.PI / 2 - sweepAngle / 2
+  const endAngle = -Math.PI / 2 + sweepAngle / 2
+  const up = curvature >= 0
+  const cy = up ? radius : -radius
+  const sign = up ? 1 : -1
+  const x1 = radius * Math.cos(startAngle)
+  const y1 = cy + sign * radius * Math.sin(startAngle)
+  const x2 = radius * Math.cos(endAngle)
+  const y2 = cy + sign * radius * Math.sin(endAngle)
+  const sweepFlag = up ? 1 : 0
+  return `M ${x1} ${y1} A ${radius} ${radius} 0 0 ${sweepFlag} ${x2} ${y2}`
+}
+
 function buildSelectedSnapshot(obj: FabricObject): SelectedObjectSnapshot {
   const raw = obj as unknown as Record<string, unknown>
+  const bounds = obj.getBoundingRect()
   const snapshot: SelectedObjectSnapshot = {
     id: getObjectId(obj) ?? '',
     type: obj.type,
@@ -649,6 +918,27 @@ function buildSelectedSnapshot(obj: FabricObject): SelectedObjectSnapshot {
     shadow: buildShadowSnapshot(obj.shadow),
     stroke: typeof obj.stroke === 'string' ? obj.stroke : '#000000',
     strokeWidth: typeof obj.strokeWidth === 'number' ? obj.strokeWidth : 0,
+    left: Math.round(bounds.left),
+    top: Math.round(bounds.top),
+    width: Math.round(obj.getScaledWidth()),
+    height: Math.round(obj.getScaledHeight()),
+    angle: Math.round(obj.angle ?? 0),
+    flipX: obj.flipX === true,
+    flipY: obj.flipY === true,
+    blendMode: normalizeBlendMode(raw.globalCompositeOperation),
+    animation: normalizeAnimation(raw.animation),
+  }
+
+  if (obj.type === 'rect' && typeof raw.rx === 'number') {
+    // rx is in unscaled object space; report it the way the user sees it.
+    snapshot.cornerRadius = Math.round(raw.rx * (obj.scaleX ?? 1))
+  }
+  if (typeof raw.frameKind === 'string') {
+    snapshot.frameKind = raw.frameKind as FrameKind
+    snapshot.isFrameFilled = obj.type === 'image'
+  }
+  if (isTextObject(obj)) {
+    snapshot.textCurve = readTextCurve(obj)
   }
 
   if (typeof raw.elementKind === 'string') snapshot.elementKind = raw.elementKind
@@ -1103,6 +1393,11 @@ export const useEditorStore = create<EditorState>((set, get) => {
     set({
       selected: activeObject ? buildSelectedSnapshot(activeObject) : null,
       selectedLayerId: activeObject && !isMultiple ? getObjectId(activeObject) ?? null : null,
+      selectionCount: isMultiple
+        ? (activeObject as ActiveSelection).getObjects().length
+        : activeObject
+          ? 1
+          : 0,
     })
   }
 
@@ -1146,7 +1441,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       },
       'selection:created': () => refreshSelection(canvas),
       'selection:updated': () => refreshSelection(canvas),
-      'selection:cleared': () => set({ selected: null, selectedLayerId: null }),
+      'selection:cleared': () => set({ selected: null, selectedLayerId: null, selectionCount: 0 }),
     })
   }
 
@@ -1159,7 +1454,13 @@ export const useEditorStore = create<EditorState>((set, get) => {
       // this app has no per-canvas background color to preserve, so it's
       // always meant to be white regardless of what the JSON did or didn't
       // specify.
-      canvas.backgroundColor = '#ffffff'
+      // loadFromJSON restores whatever background the snapshot carried; a
+      // snapshot with no background at all (hand-built page JSON) falls back
+      // to the store's current page background rather than to undefined,
+      // which Fabric would render as transparent.
+      if (typeof canvas.backgroundColor !== 'string' || !canvas.backgroundColor) {
+        canvas.backgroundColor = get().pageBackground || '#ffffff'
+      }
       canvas.requestRenderAll()
       isRestoring = false
       set({
@@ -1167,6 +1468,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
         canRedo: redoStack.length > 0,
         selected: null,
         selectedLayerId: null,
+        selectionCount: 0,
+        pageBackground:
+          typeof canvas.backgroundColor === 'string' ? canvas.backgroundColor : '#ffffff',
       })
       refreshLayers(canvas)
     })
@@ -1185,6 +1489,13 @@ export const useEditorStore = create<EditorState>((set, get) => {
     zoom: 1,
     zoomOverride: null,
     isPageLocked: false,
+    selectionCount: 0,
+    pageBackground: '#ffffff',
+    pageBackgroundImage: null,
+    isDrawingMode: false,
+    brushColor: DEFAULT_BRUSH_COLOR,
+    brushWidth: DEFAULT_BRUSH_WIDTH,
+    copiedStyle: null,
 
     setCanvas: (canvas) => {
       detachListeners?.()
@@ -2263,6 +2574,525 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
       cropSession = null
       set({ isCropping: false })
+    },
+
+    // ---------------------------------------------------------------- page background
+
+    setPageBackground: (color) => {
+      const canvas = get().canvas
+      if (!canvas) return
+      canvas.backgroundColor = color
+      canvas.requestRenderAll()
+      set({ pageBackground: color })
+      pushHistory(canvas)
+    },
+
+    setPageBackgroundImage: async (url) => {
+      const canvas = get().canvas
+      if (!canvas) return
+      const image = await FabricImage.fromURL(url, { crossOrigin: 'anonymous' })
+      const { width, height } = get().canvasSize
+      const imageWidth = image.width || 1
+      const imageHeight = image.height || 1
+      // Cover the page the way CSS background-size: cover would, so no part
+      // of the page is ever left unpainted.
+      const scale = Math.max(width / imageWidth, height / imageHeight)
+      image.set({
+        originX: 'center',
+        originY: 'center',
+        left: width / 2,
+        top: height / 2,
+        scaleX: scale,
+        scaleY: scale,
+      })
+      canvas.backgroundImage = image
+      canvas.requestRenderAll()
+      set({ pageBackgroundImage: url })
+      pushHistory(canvas)
+    },
+
+    removePageBackgroundImage: () => {
+      const canvas = get().canvas
+      if (!canvas) return
+      canvas.backgroundImage = undefined
+      canvas.requestRenderAll()
+      set({ pageBackgroundImage: null })
+      pushHistory(canvas)
+    },
+
+    // ---------------------------------------------------------------- position & arrange
+
+    flipSelected: (axis) => {
+      const canvas = get().canvas
+      const active = canvas?.getActiveObject()
+      if (!canvas || !active) return
+      if (axis === 'x') active.set('flipX', !active.flipX)
+      else active.set('flipY', !active.flipY)
+      active.setCoords()
+      canvas.requestRenderAll()
+      pushHistory(canvas)
+      refreshSelection(canvas)
+    },
+
+    alignSelected: (target) => {
+      const canvas = get().canvas
+      const active = canvas?.getActiveObject()
+      if (!canvas || !active) return
+
+      const { width: pageWidth, height: pageHeight } = get().canvasSize
+
+      // Aligning off the axis-aligned bounding box, then shifting by a
+      // delta, is correct for any origin, scale or rotation - a rotated
+      // object's bounding box is wider than its scaled width, which is what
+      // naive origin arithmetic gets wrong. Adding to left/top always
+      // translates, whatever the origin.
+      const shiftTo = (
+        obj: FabricObject,
+        boxLeft: number,
+        boxTop: number,
+        boxWidth: number,
+        boxHeight: number,
+      ) => {
+        obj.setCoords()
+        const bounds = obj.getBoundingRect()
+        let deltaX = 0
+        let deltaY = 0
+        switch (target) {
+          case 'left':
+            deltaX = boxLeft - bounds.left
+            break
+          case 'center-h':
+            deltaX = boxLeft + (boxWidth - bounds.width) / 2 - bounds.left
+            break
+          case 'right':
+            deltaX = boxLeft + boxWidth - bounds.width - bounds.left
+            break
+          case 'top':
+            deltaY = boxTop - bounds.top
+            break
+          case 'center-v':
+            deltaY = boxTop + (boxHeight - bounds.height) / 2 - bounds.top
+            break
+          case 'bottom':
+            deltaY = boxTop + boxHeight - bounds.height - bounds.top
+            break
+        }
+        obj.set({ left: (obj.left ?? 0) + deltaX, top: (obj.top ?? 0) + deltaY })
+        obj.setCoords()
+      }
+
+      // A multi-object selection aligns its members to each other inside the
+      // selection's own box - exactly what Canva does - while a single
+      // object aligns to the page.
+      if (active.type === 'activeselection') {
+        const selection = active as ActiveSelection
+        const objects = selection.getObjects()
+        if (objects.length < 2) return
+
+        // A member's left/top are relative to the selection's centre, but
+        // getBoundingRect() on it reports CANVAS coordinates. Measuring and
+        // targeting both in the canvas plane keeps the delta meaningful; an
+        // unrotated, unscaled selection (what a rubber-band or shift-click
+        // produces) makes that delta valid to add to the relative left/top.
+        const selectionBox = selection.getBoundingRect()
+
+        withHistoryBatch(canvas, () => {
+          for (const obj of objects) {
+            shiftTo(obj, selectionBox.left, selectionBox.top, selectionBox.width, selectionBox.height)
+          }
+          canvas.requestRenderAll()
+        })
+        refreshSelection(canvas)
+        return
+      }
+
+      shiftTo(active, 0, 0, pageWidth, pageHeight)
+      canvas.requestRenderAll()
+      pushHistory(canvas)
+      refreshSelection(canvas)
+    },
+
+    distributeSelected: (axis) => {
+      const canvas = get().canvas
+      const active = canvas?.getActiveObject()
+      if (!canvas || !active || active.type !== 'activeselection') return
+
+      const objects = (active as ActiveSelection).getObjects()
+      // Two objects are already evenly spaced by definition; spacing only
+      // becomes meaningful from three onwards.
+      if (objects.length < 3) return
+
+      const horizontal = axis === 'horizontal'
+      const measured = objects.map((obj) => {
+        obj.setCoords()
+        const bounds = obj.getBoundingRect()
+        return {
+          obj,
+          start: horizontal ? bounds.left : bounds.top,
+          extent: horizontal ? bounds.width : bounds.height,
+        }
+      })
+      measured.sort((a, b) => a.start - b.start)
+
+      const first = measured[0]
+      const last = measured[measured.length - 1]
+      const span = last.start + last.extent - first.start
+      const occupied = measured.reduce((total, entry) => total + entry.extent, 0)
+      // Canva equalises the gaps between objects, which only matches evenly
+      // spaced origins when every object is the same size.
+      const gap = (span - occupied) / (measured.length - 1)
+
+      withHistoryBatch(canvas, () => {
+        let cursor = first.start
+        measured.forEach((entry, index) => {
+          if (index > 0 && index < measured.length - 1) {
+            const delta = cursor - entry.start
+            if (horizontal) entry.obj.set({ left: (entry.obj.left ?? 0) + delta })
+            else entry.obj.set({ top: (entry.obj.top ?? 0) + delta })
+            entry.obj.setCoords()
+          }
+          cursor += entry.extent + gap
+        })
+        canvas.requestRenderAll()
+      })
+      refreshSelection(canvas)
+    },
+
+    setSelectedGeometry: (geometry) => {
+      const canvas = get().canvas
+      const active = canvas?.getActiveObject()
+      if (!canvas || !active) return
+
+      if (geometry.width !== undefined && geometry.width > 0) {
+        const baseWidth = active.width || 1
+        active.set({ scaleX: geometry.width / baseWidth })
+      }
+      if (geometry.height !== undefined && geometry.height > 0) {
+        const baseHeight = active.height || 1
+        active.set({ scaleY: geometry.height / baseHeight })
+      }
+      if (geometry.angle !== undefined) active.set({ angle: geometry.angle })
+
+      // left/top in the panel are the bounding box's top-left corner, which
+      // is not the object's own origin point. Shifting by a delta is correct
+      // for any origin, and runs after the resize above has settled the
+      // object's real dimensions.
+      if (geometry.left !== undefined || geometry.top !== undefined) {
+        active.setCoords()
+        const bounds = active.getBoundingRect()
+        const deltaX = geometry.left === undefined ? 0 : geometry.left - bounds.left
+        const deltaY = geometry.top === undefined ? 0 : geometry.top - bounds.top
+        active.set({ left: (active.left ?? 0) + deltaX, top: (active.top ?? 0) + deltaY })
+      }
+
+      active.setCoords()
+      canvas.requestRenderAll()
+      pushHistory(canvas)
+      refreshSelection(canvas)
+    },
+
+    // ---------------------------------------------------------------- freehand drawing
+
+    setDrawingMode: (enabled) => {
+      const canvas = get().canvas
+      if (!canvas) return
+      if (enabled && !canvas.freeDrawingBrush) {
+        canvas.freeDrawingBrush = new PencilBrush(canvas)
+      }
+      if (canvas.freeDrawingBrush) {
+        canvas.freeDrawingBrush.color = get().brushColor
+        canvas.freeDrawingBrush.width = get().brushWidth
+      }
+      canvas.isDrawingMode = enabled
+      if (enabled) canvas.discardActiveObject()
+      canvas.requestRenderAll()
+      set({ isDrawingMode: enabled })
+    },
+
+    setBrush: ({ color, width }) => {
+      const canvas = get().canvas
+      if (color !== undefined) set({ brushColor: color })
+      if (width !== undefined) set({ brushWidth: width })
+      if (canvas?.freeDrawingBrush) {
+        if (color !== undefined) canvas.freeDrawingBrush.color = color
+        if (width !== undefined) canvas.freeDrawingBrush.width = width
+      }
+    },
+
+    // ---------------------------------------------------------------- frames
+
+    addFrame: (kind) => {
+      const canvas = get().canvas
+      if (!canvas) return
+
+      const shape = buildFrameShape(kind, FRAME_DEFAULT_SIZE, FRAME_DEFAULT_SIZE)
+      shape.set({
+        fill: FRAME_PLACEHOLDER_FILL,
+        stroke: FRAME_PLACEHOLDER_STROKE,
+        strokeWidth: 1,
+        strokeDashArray: [6, 4],
+      })
+      shape.set('elementKind', 'frame')
+      shape.set('frameKind', kind)
+      assignId(shape)
+
+      canvas.viewportCenterObject(shape)
+      canvas.add(shape)
+      canvas.setActiveObject(shape)
+      canvas.requestRenderAll()
+    },
+
+    fillSelectedFrame: async (url) => {
+      const canvas = get().canvas
+      const active = canvas?.getActiveObject()
+      if (!canvas || !active) return false
+
+      const kindValue = (active as unknown as { frameKind?: unknown }).frameKind
+      if (typeof kindValue !== 'string') return false
+      const kind = kindValue as FrameKind
+
+      const frameWidth = active.getScaledWidth()
+      const frameHeight = active.getScaledHeight()
+      const center = active.getCenterPoint()
+      const image = await FabricImage.fromURL(url, { crossOrigin: 'anonymous' })
+      const imageWidth = image.width || 1
+      const imageHeight = image.height || 1
+      // Cover the frame, then mask back down to its outline.
+      const scale = Math.max(frameWidth / imageWidth, frameHeight / imageHeight)
+
+      const clip = buildFrameShape(kind, frameWidth / scale, frameHeight / scale)
+      image.set({
+        originX: 'center',
+        originY: 'center',
+        left: center.x,
+        top: center.y,
+        angle: active.angle ?? 0,
+        scaleX: scale,
+        scaleY: scale,
+        clipPath: clip,
+      })
+      image.set('elementKind', 'frame')
+      image.set('frameKind', kind)
+      image.set('id', getObjectId(active) ?? crypto.randomUUID())
+
+      // Drop the filled frame back where the empty one sat, so filling a
+      // frame that lives behind other elements does not jump it to the top.
+      const stackIndex = canvas.getObjects().indexOf(active)
+      withHistoryBatch(canvas, () => {
+        canvas.remove(active)
+        if (stackIndex >= 0 && stackIndex < canvas.getObjects().length) {
+          canvas.insertAt(stackIndex, image)
+        } else {
+          canvas.add(image)
+        }
+      })
+      canvas.setActiveObject(image)
+      canvas.requestRenderAll()
+      refreshSelection(canvas)
+      return true
+    },
+
+    // ---------------------------------------------------------------- shape & layer styling
+
+    setCornerRadius: (radius) => {
+      const canvas = get().canvas
+      const active = canvas?.getActiveObject()
+      if (!canvas || !active || active.type !== 'rect') return
+      // The panel works in on-screen pixels; rx lives in unscaled space.
+      const scaleX = active.scaleX ?? 1
+      const scaleY = active.scaleY ?? 1
+      const maxRadius = Math.min(active.width ?? 0, active.height ?? 0) / 2
+      active.set({
+        rx: Math.min(radius / scaleX, maxRadius),
+        ry: Math.min(radius / scaleY, maxRadius),
+      })
+      active.setCoords()
+      canvas.requestRenderAll()
+      pushHistory(canvas)
+      refreshSelection(canvas)
+    },
+
+    setBlendMode: (mode) => {
+      const canvas = get().canvas
+      const active = canvas?.getActiveObject()
+      if (!canvas || !active) return
+      active.set({ globalCompositeOperation: mode === 'normal' ? 'source-over' : mode })
+      canvas.requestRenderAll()
+      pushHistory(canvas)
+      refreshSelection(canvas)
+    },
+
+    // ---------------------------------------------------------------- copy formatting
+
+    copyStyle: () => {
+      const canvas = get().canvas
+      const active = canvas?.getActiveObject()
+      if (!canvas || !active) return
+      const raw = active as unknown as Record<string, unknown>
+      const style: CopiedStyle = {
+        opacity: typeof raw.opacity === 'number' ? raw.opacity : 1,
+        stroke: typeof active.stroke === 'string' ? active.stroke : undefined,
+        strokeWidth: typeof active.strokeWidth === 'number' ? active.strokeWidth : undefined,
+        shadow: buildShadowSnapshot(active.shadow),
+      }
+      if (typeof active.fill === 'string') style.fill = active.fill
+      if (typeof raw.fontFamily === 'string') style.fontFamily = raw.fontFamily
+      if (typeof raw.fontSize === 'number') style.fontSize = raw.fontSize
+      if (typeof raw.fontWeight === 'string' || typeof raw.fontWeight === 'number') {
+        style.fontWeight = raw.fontWeight
+      }
+      if (typeof raw.fontStyle === 'string') style.fontStyle = raw.fontStyle
+      if (typeof raw.textAlign === 'string') style.textAlign = raw.textAlign
+      if (typeof raw.underline === 'boolean') style.underline = raw.underline
+      if (typeof raw.linethrough === 'boolean') style.linethrough = raw.linethrough
+      if (typeof raw.charSpacing === 'number') style.charSpacing = raw.charSpacing
+      if (typeof raw.lineHeight === 'number') style.lineHeight = raw.lineHeight
+      set({ copiedStyle: style })
+    },
+
+    pasteStyle: () => {
+      const canvas = get().canvas
+      const active = canvas?.getActiveObject()
+      const style = get().copiedStyle
+      if (!canvas || !active || !style) return
+
+      const targets =
+        active.type === 'activeselection' ? (active as ActiveSelection).getObjects() : [active]
+
+      withHistoryBatch(canvas, () => {
+        for (const target of targets) {
+          const targetIsText = isTextObject(target)
+          for (const [key, value] of Object.entries(style)) {
+            if (value === undefined) continue
+            // Typography only transfers between text objects; pushing a
+            // fontSize onto a rectangle would change nothing visible and
+            // pollute its serialized form.
+            const isTypography =
+              key.startsWith('font') ||
+              key === 'textAlign' ||
+              key === 'underline' ||
+              key === 'linethrough' ||
+              key === 'charSpacing' ||
+              key === 'lineHeight'
+            if (isTypography && !targetIsText) continue
+            if (key === 'shadow') {
+              target.set({
+                shadow: value ? new Shadow(value as Partial<Shadow>) : null,
+              })
+              continue
+            }
+            target.set({ [key]: value })
+          }
+          target.setCoords()
+        }
+        canvas.requestRenderAll()
+      })
+      refreshSelection(canvas)
+    },
+
+    // ---------------------------------------------------------------- text tools
+
+    setTextCurve: (curvature) => {
+      const canvas = get().canvas
+      const active = canvas?.getActiveObject()
+      if (!canvas || !active || !isTextObject(active)) return
+
+      const clamped = Math.max(-MAX_TEXT_CURVE, Math.min(MAX_TEXT_CURVE, Math.round(curvature)))
+      const text = active as unknown as {
+        set: (key: string, value: unknown) => void
+        initDimensions?: () => void
+      }
+
+      if (clamped === 0) {
+        text.set('path', undefined)
+        text.set('textCurve', 0)
+      } else {
+        // Measure the straight run first - the path has to be long enough to
+        // seat every glyph or Fabric drops the overflow.
+        text.set('path', undefined)
+        text.initDimensions?.()
+        const runLength = Math.max(active.width ?? 0, 1)
+        const path = new Path(buildCurvePath(runLength, clamped), {
+          fill: '',
+          stroke: '',
+          originX: 'center',
+          originY: 'center',
+        })
+        text.set('path', path)
+        text.set('pathAlign', 'center')
+        text.set('textCurve', clamped)
+      }
+
+      text.initDimensions?.()
+      active.setCoords()
+      canvas.requestRenderAll()
+      pushHistory(canvas)
+      refreshSelection(canvas)
+    },
+
+    countTextMatches: (find, matchCase) => {
+      const canvas = get().canvas
+      if (!canvas || !find) return 0
+      const needle = matchCase ? find : find.toLowerCase()
+      let total = 0
+      for (const obj of canvas.getObjects()) {
+        if (!isTextObject(obj)) continue
+        const raw = (obj as unknown as { text?: unknown }).text
+        if (typeof raw !== 'string') continue
+        const haystack = matchCase ? raw : raw.toLowerCase()
+        let index = haystack.indexOf(needle)
+        while (index !== -1) {
+          total += 1
+          index = haystack.indexOf(needle, index + needle.length)
+        }
+      }
+      return total
+    },
+
+    replaceText: (find, replace, matchCase) => {
+      const canvas = get().canvas
+      if (!canvas || !find) return 0
+
+      let replaced = 0
+      withHistoryBatch(canvas, () => {
+        for (const obj of canvas.getObjects()) {
+          if (!isTextObject(obj)) continue
+          const holder = obj as unknown as { text?: unknown; set: (k: string, v: unknown) => void }
+          const current = holder.text
+          if (typeof current !== 'string') continue
+
+          let next = ''
+          let cursor = 0
+          const haystack = matchCase ? current : current.toLowerCase()
+          const needle = matchCase ? find : find.toLowerCase()
+          let index = haystack.indexOf(needle)
+          while (index !== -1) {
+            next += current.slice(cursor, index) + replace
+            cursor = index + needle.length
+            replaced += 1
+            index = haystack.indexOf(needle, cursor)
+          }
+          if (cursor === 0) continue
+          next += current.slice(cursor)
+          holder.set('text', next)
+          obj.setCoords()
+        }
+        canvas.requestRenderAll()
+      })
+      return replaced
+    },
+
+    // ---------------------------------------------------------------- animation
+
+    setElementAnimation: (animation) => {
+      const canvas = get().canvas
+      const active = canvas?.getActiveObject()
+      if (!canvas || !active) return
+      const targets =
+        active.type === 'activeselection' ? (active as ActiveSelection).getObjects() : [active]
+      for (const target of targets) target.set('animation', animation)
+      pushHistory(canvas)
+      refreshSelection(canvas)
     },
   }
 })

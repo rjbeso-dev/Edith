@@ -55,34 +55,34 @@ export default function FontSelect({ value, onChange, className = "" }: FontSele
         type="button"
         onClick={() => setOpen((o) => !o)}
         style={{ fontFamily: GOOGLE_FONT_SET.has(value) ? undefined : value }}
-        className="flex h-8 w-full items-center justify-between gap-1 rounded-lg border border-slate-200 px-2 text-sm text-slate-700 outline-none transition-colors hover:border-violet-300 focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+        className="flex h-8 w-full items-center justify-between gap-1 rounded-lg border border-hairline px-2 text-sm text-ink outline-none transition-colors hover:border-brand focus:border-brand focus:ring-2 focus:ring-brand/15"
       >
         <span className="truncate">{value}</span>
-        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-3" />
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full z-20 mt-1 flex max-h-80 w-56 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
-          <div className="border-b border-slate-100 p-2">
+        <div className="absolute left-0 top-full z-20 mt-1 flex max-h-80 w-56 flex-col overflow-hidden rounded-xl border border-hairline bg-white shadow-lg">
+          <div className="border-b border-hairline p-2">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-3" />
               <input
                 autoFocus
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search fonts"
-                className="w-full rounded-lg border border-slate-200 py-1.5 pl-8 pr-2 text-sm text-slate-700 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                className="w-full rounded-lg border border-hairline py-1.5 pl-8 pr-2 text-sm text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
               />
             </div>
           </div>
           <div className="flex-1 overflow-y-auto p-1">
             {filteredWebSafe.length === 0 && filteredGoogle.length === 0 && (
-              <p className="px-2 py-3 text-center text-xs text-slate-400">No fonts found.</p>
+              <p className="px-2 py-3 text-center text-xs text-ink-3">No fonts found.</p>
             )}
             {filteredWebSafe.length > 0 && (
               <div className="mb-1">
-                <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-ink-3">
                   Web safe
                 </div>
                 {filteredWebSafe.map((font) => (
@@ -93,7 +93,7 @@ export default function FontSelect({ value, onChange, className = "" }: FontSele
                     style={{ fontFamily: font }}
                     aria-pressed={value === font}
                     className={`flex w-full items-center rounded-lg px-2 py-1.5 text-left text-sm transition-colors ${
-                      value === font ? "bg-violet-50 text-violet-700" : "text-slate-700 hover:bg-violet-50 hover:text-violet-700"
+                      value === font ? "bg-brand-tint text-brand" : "text-ink hover:bg-subtle hover:text-ink"
                     }`}
                   >
                     {font}
@@ -103,7 +103,7 @@ export default function FontSelect({ value, onChange, className = "" }: FontSele
             )}
             {filteredGoogle.length > 0 && (
               <div>
-                <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-ink-3">
                   Google Fonts
                 </div>
                 {filteredGoogle.map((font) => (
@@ -113,7 +113,7 @@ export default function FontSelect({ value, onChange, className = "" }: FontSele
                     onClick={() => handleSelect(font)}
                     aria-pressed={value === font}
                     className={`flex w-full items-center rounded-lg px-2 py-1.5 text-left text-sm transition-colors ${
-                      value === font ? "bg-violet-50 text-violet-700" : "text-slate-700 hover:bg-violet-50 hover:text-violet-700"
+                      value === font ? "bg-brand-tint text-brand" : "text-ink hover:bg-subtle hover:text-ink"
                     }`}
                   >
                     {font}

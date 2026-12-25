@@ -1,14 +1,40 @@
 @import "tailwindcss";
 
 :root {
-  --background: #faf9fc;
-  --foreground: #1e1b2e;
+  --background: #ffffff;
+  --foreground: #1a1a1f;
 }
 
+/*
+ * Neutral chrome. The editor's chrome is grayscale; violet marks only what
+ * the user can act on - the primary action, the current selection, the
+ * active tab/page/layer, and focus. Anything that is merely present stays
+ * gray, so the artwork on the canvas is the only thing with colour weight.
+ */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-poppins);
+
+  /* Surfaces */
+  --color-surface: #ffffff;
+  --color-sunken: #f1f1f4;
+  --color-subtle: #f4f4f6;
+  --color-pressed: #e9e9ee;
+  --color-hairline: #e8e8ed;
+  --color-workspace: #eeeef2;
+
+  /* Text */
+  --color-ink: #1a1a1f;
+  --color-ink-2: #5f6068;
+  --color-ink-3: #9a9ba4;
+  --color-ink-4: #c9cad1;
+
+  /* The one accent */
+  --color-brand: #7c3aed;
+  --color-brand-strong: #6d28d9;
+  --color-brand-tint: #f5f3ff;
+  --color-brand-line: #ddd6fe;
 }
 
 body {
@@ -16,15 +42,8 @@ body {
   color: var(--foreground);
 }
 
-.app-shell-bg {
-  background:
-    radial-gradient(circle at 0% 0%, rgba(139, 92, 246, 0.10), transparent 45%),
-    radial-gradient(circle at 100% 0%, rgba(236, 72, 153, 0.08), transparent 45%),
-    var(--background);
-}
-
 .workspace-bg {
-  background-color: #eeeef2;
+  background-color: var(--color-workspace);
 }
 
 /* Canva scrolls its canvas area without ever showing a scrollbar. */
@@ -34,4 +53,140 @@ body {
 
 .hide-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/*
+ * A thin scrollbar for the panels that genuinely need the affordance (the
+ * inspector, the elements list) - still quiet enough not to read as chrome.
+ */
+.thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-hairline) transparent;
+}
+
+.thin-scrollbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.thin-scrollbar::-webkit-scrollbar-thumb {
+  background-color: var(--color-hairline);
+  border-radius: 9999px;
+}
+
+.thin-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@layer components {
+  /* 32px square icon button - the uniform unit of the chrome. */
+  .btn-icon {
+    @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors;
+    @apply hover:bg-subtle hover:text-ink active:bg-pressed;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40;
+    @apply disabled:cursor-not-allowed disabled:text-ink-4 disabled:hover:bg-transparent disabled:hover:text-ink-4;
+  }
+
+  /* An icon button that is currently ON. */
+  .btn-icon-on {
+    @apply bg-brand text-white hover:bg-brand-strong hover:text-white active:bg-brand-strong;
+  }
+
+  /* Quiet text+icon button. */
+  .btn-ghost {
+    @apply flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-ink-2 transition-colors;
+    @apply hover:bg-subtle hover:text-ink active:bg-pressed;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40;
+    @apply disabled:cursor-not-allowed disabled:text-ink-4 disabled:hover:bg-transparent;
+  }
+
+  /* Bordered neutral button. */
+  .btn-outline {
+    @apply flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-hairline px-2.5 text-sm font-medium text-ink transition-colors;
+    @apply hover:bg-subtle active:bg-pressed;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40;
+    @apply disabled:cursor-not-allowed disabled:text-ink-4;
+  }
+
+  /* The single emphasised control on screen. */
+  .btn-primary {
+    @apply flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-brand px-3.5 text-sm font-medium text-white transition-colors;
+    @apply hover:bg-brand-strong active:bg-brand-strong;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2;
+    @apply disabled:cursor-not-allowed disabled:bg-ink-4;
+  }
+
+  /* Text input / numeric field. */
+  .field {
+    @apply h-8 w-full rounded-lg border border-hairline bg-surface px-2 text-sm text-ink outline-none transition-colors;
+    @apply placeholder:text-ink-3 hover:border-ink-4;
+    @apply focus:border-brand focus:ring-2 focus:ring-brand/15;
+  }
+
+  /* Segmented control: a group of mutually exclusive toggles on a track. */
+  .seg {
+    @apply flex shrink-0 items-center gap-0.5 rounded-lg bg-sunken p-0.5;
+  }
+
+  .seg-item {
+    @apply flex h-7 w-7 items-center justify-center rounded-md text-ink-2 transition-colors;
+    @apply hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40;
+  }
+
+  .seg-item-on {
+    @apply bg-surface text-brand shadow-sm;
+  }
+
+  /* Collapsible section header inside the inspector. */
+  .section-header {
+    @apply flex w-full items-center justify-between px-4 py-3 text-xs font-semibold text-ink-2 transition-colors hover:bg-subtle;
+  }
+
+  /* Label in a label/control row. */
+  .field-label {
+    @apply w-20 shrink-0 text-xs font-medium text-ink-2;
+  }
+
+  /* Floating surface: dropdowns, popovers, modals. */
+  .popover {
+    @apply rounded-xl border border-hairline bg-surface shadow-lg;
+  }
+}
+
+/* A range input that matches the neutral chrome. */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-hairline);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 12px;
+  width: 12px;
+  border-radius: 9999px;
+  background: var(--color-brand);
+  margin-top: -4px;
+}
+
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-hairline);
+}
+
+input[type="range"]::-moz-range-thumb {
+  height: 12px;
+  width: 12px;
+  border: none;
+  border-radius: 9999px;
+  background: var(--color-brand);
 }

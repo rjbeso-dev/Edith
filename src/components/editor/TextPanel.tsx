@@ -150,29 +150,29 @@ export default function TextPanel({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="flex h-full w-80 shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white shadow-sm">
-      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-        <h2 className="text-sm font-semibold text-slate-900">Text</h2>
+    <div className="flex h-full w-80 shrink-0 flex-col overflow-hidden border-r border-hairline bg-white shadow-sm">
+      <div className="flex items-center justify-between border-b border-hairline px-4 py-3">
+        <h2 className="text-sm font-semibold text-ink">Text</h2>
         <button
           type="button"
           onClick={onClose}
           title="Close"
           aria-label="Close"
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-subtle hover:text-ink"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      <div className="border-b border-slate-200 px-4 py-3">
+      <div className="border-b border-hairline px-4 py-3">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search fonts"
-            className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm text-slate-700 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+            className="w-full rounded-xl border border-hairline py-2 pl-9 pr-3 text-sm text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
           />
         </div>
       </div>
@@ -187,34 +187,34 @@ export default function TextPanel({ onClose }: { onClose: () => void }) {
                   type="button"
                   onClick={() => handleAddFont(font)}
                   style={{ fontFamily: GOOGLE_FONT_SET.has(font) ? undefined : font }}
-                  className="rounded-xl border border-slate-200 px-3 py-2.5 text-left text-sm text-slate-800 transition-colors hover:border-violet-300 hover:bg-violet-50"
+                  className="rounded-xl border border-hairline px-3 py-2.5 text-left text-sm text-ink transition-colors hover:border-brand hover:bg-subtle"
                 >
                   {font}
                 </button>
               ))}
             </div>
           ) : (
-            <p className="py-8 text-center text-sm text-slate-400">No fonts found.</p>
+            <p className="py-8 text-center text-sm text-ink-3">No fonts found.</p>
           )
         ) : (
           <>
             <button
               type="button"
               onClick={addText}
-              className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-500 px-3 py-2.5 text-sm font-medium text-white shadow-md shadow-violet-500/25 transition-opacity hover:opacity-90"
+              className="flex items-center justify-center gap-2 rounded-xl bg-brand px-3 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90"
             >
               <Type className="h-4 w-4" />
               Add a text box
             </button>
 
             <div className="flex flex-col gap-2">
-              <p className="text-xs font-medium text-slate-500">Default text styles</p>
+              <p className="text-xs font-medium text-ink-2">Default text styles</p>
               {PRESETS.map((preset) => (
                 <button
                   key={preset.label}
                   type="button"
                   onClick={() => handleAddPreset(preset)}
-                  className={`rounded-xl border border-slate-200 px-3 py-3 text-left text-slate-800 transition-colors hover:border-violet-300 hover:bg-violet-50 ${preset.previewClassName}`}
+                  className={`rounded-xl border border-hairline px-3 py-3 text-left text-ink transition-colors hover:border-brand hover:bg-subtle ${preset.previewClassName}`}
                 >
                   {preset.label}
                 </button>
@@ -222,14 +222,14 @@ export default function TextPanel({ onClose }: { onClose: () => void }) {
             </div>
 
             <div className="flex flex-col gap-2">
-              <p className="text-xs font-medium text-slate-500">Font combinations</p>
+              <p className="text-xs font-medium text-ink-2">Font combinations</p>
               <div className="grid grid-cols-2 gap-2">
                 {FONT_COMBOS.map((combo) => (
                   <button
                     key={combo.id}
                     type="button"
                     onClick={() => addTextCombo(combo.lines)}
-                    className="flex min-h-[76px] flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 px-2 py-3 text-center transition-colors hover:border-violet-300 hover:bg-violet-50"
+                    className="flex min-h-[76px] flex-col items-center justify-center gap-0.5 rounded-xl border border-hairline px-2 py-3 text-center transition-colors hover:border-brand hover:bg-subtle"
                   >
                     {combo.lines.map((line, index) => (
                       <span

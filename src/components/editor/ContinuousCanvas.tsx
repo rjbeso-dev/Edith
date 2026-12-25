@@ -150,10 +150,10 @@ function PageCanvasSlot({
 
   return (
     <div className="flex w-full flex-col items-center gap-1.5" style={{ paddingBottom: PAGE_GAP }}>
-      <span className="text-xs font-medium text-slate-400">Page {index + 1}</span>
+      <span className="text-xs font-medium text-ink-3">Page {index + 1}</span>
       <div className="grid w-full" style={{ gridTemplateColumns: `${RULER_SIZE}px 1fr` }}>
         <div
-          className="relative overflow-hidden border-r border-gray-100 bg-white"
+          className="relative overflow-hidden border-r border-hairline bg-white"
           style={{ height: renderedHeight }}
         >
           <RulerTicks orientation="vertical" viewport={verticalViewport} />
@@ -162,7 +162,7 @@ function PageCanvasSlot({
           <div
             onMouseDownCapture={handleMouseDownCapture}
             className={`overflow-hidden rounded-sm shadow-md ring-2 transition-shadow ${
-              isActive ? "ring-violet-400" : "ring-transparent"
+              isActive ? "ring-brand" : "ring-transparent"
             }`}
             style={{ width: renderedWidth }}
           >
@@ -227,7 +227,7 @@ export default function ContinuousCanvas() {
           layered on top of the gray canvas surface itself. Zero horizontal
           padding so it starts flush at x=0, matching single-page mode's ruler
           (Canvas.tsx) exactly - both modes must line up identically. */}
-      <div className="shrink-0 overflow-hidden border-b border-gray-100 bg-white" style={{ height: RULER_SIZE }}>
+      <div className="shrink-0 overflow-hidden border-b border-hairline bg-white" style={{ height: RULER_SIZE }}>
         <div ref={rulerContentRef} className="relative h-full">
           <RulerTicks orientation="horizontal" viewport={rulerViewport} />
         </div>
@@ -250,7 +250,7 @@ export default function ContinuousCanvas() {
           onClick={addPageInScrollMode}
           title="Add page"
           aria-label="Add page"
-          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-dashed border-violet-300 text-violet-400 transition-colors hover:border-violet-400 hover:bg-violet-50 hover:text-violet-600"
+          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-dashed border-brand-line text-ink-2 transition-colors hover:border-brand hover:bg-subtle hover:text-ink"
         >
           <Plus className="h-5 w-5" />
         </button>

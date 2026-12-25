@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "targets": {
+    "/": {
+      "targetKind": "existing-ui",
+      "projectId": "cb2268c5-a019-45ed-b3e9-3ee59d65f317",
+      "baselineDraftId": "3e1bcc32-2bf7-4add-b293-5dbb807f931d",
+      "activeDraftId": "3e1bcc32-2bf7-4add-b293-5dbb807f931d",
+      "designSystemPath": ".superdesign/design-system.md",
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "src/app/globals.css",
+        "src/app/layout.tsx",
+        "src/app/page.tsx",
+        "src/components/editor/TopBar.tsx",
+        "src/components/editor/LeftSidebar.tsx",
+        "src/components/editor/ElementsPanel.tsx",
+        "src/components/editor/SelectionToolbar.tsx",
+        "src/components/editor/RightSidebar.tsx",
+        "src/components/editor/PropertiesPanel.tsx",
+        "src/components/editor/LayersPanel.tsx",
+        "src/components/editor/PageNavigator.tsx:1:24",
+        "src/components/editor/PageNavigator.tsx:138",
+        "src/components/editor/ZoomControls.tsx",
+        "src/components/editor/Canvas.tsx:296",
+        "src/components/editor/RulerTicks.tsx"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "282597c72389bcfd98fef9430ea4db16170904ae2f5613ff63d03a46ae0c4c79",
+        "src/app/globals.css": "98710b43d870584ce6d3f88c5ef3a05b9cf3fb249cd98580678f7f35d76f396f",
+        "src/app/layout.tsx": "d840c532226b56ecd8d5748123947bd2a0d97c1fbb3aab76f9c0cafa7d6c326d",
+        "src/app/page.tsx": "a2e132999822da878a5766380d5b4fb3d568fa97ccd82906cfa4b32641ff10d8",
+        "src/components/editor/TopBar.tsx": "6a17a5aecc48e0a8934a462c8fc3034b0f460d848afa20a341e05ae264ed0282",
+        "src/components/editor/LeftSidebar.tsx": "8671c077dbc311ba50995ff01afe8595821ad2d1bd5b12a45543b88341fbe34a",
+        "src/components/editor/ElementsPanel.tsx": "197540fd22cf110ec79650a064c9a86c7fdc0a55add2ee5b390e7baa04e08da4",
+        "src/components/editor/SelectionToolbar.tsx": "17718fceda3c7426bd53fc3b09ac32acf6167defbf0f005402254eb538e06342",
+        "src/components/editor/RightSidebar.tsx": "a44aa4adcae624f4d0ee0ca3e8f3541c82df3458a1b981ef45da7a191bfc7ffa",
+        "src/components/editor/PropertiesPanel.tsx": "24b210a89d3438c80f022025f51b6601c278e11d9e1af38967efa6d6b29db025",
+        "src/components/editor/LayersPanel.tsx": "cd38c02ea27255e78035ba0415be1bc95dd40f49fbf23e19a9412517a7d975f5",
+        "src/components/editor/PageNavigator.tsx": "60bb8451625a7a1bc2fc8496203f06df863b989830739f9e9dd5f1752449477e",
+        "src/components/editor/ZoomControls.tsx": "9be207a42fd2af64670ade43346230f615610791d040e2a2df333429475289e1",
+        "src/components/editor/Canvas.tsx": "6ef702579d6b0bf3591941dae7a6ade40e174ffd4e0a0b705b355df5675d10e9",
+        "src/components/editor/RulerTicks.tsx": "b714f472abacc3c1b216e7600828f82569b550e94486644ad91ea9571dc85d70"
+      },
+      "drafts": {
+        "3e1bcc32-2bf7-4add-b293-5dbb807f931d": {
+          "title": "Edith Editor \u2014 Pixel Reproduction",
+          "visualDirection": "as-built baseline (violet/fuchsia gradients, shadowed panels) \u2014 ground truth, not a design direction",
+          "currentVersion": 2,
+          "note": "v1 was generated but truncated (right column + page navigator missing); v2 is the hand-repaired complete reproduction imported via import-design-draft."
+        },
+        "3b1f5b0c-342b-40ff-8c6b-eb33af4e8da5": {
+          "title": "Direction A \u2014 Quiet Chrome",
+          "visualDirection": "neutral grayscale chrome, violet only for actions; shadowless panels with hairline seams; uniform neutral element tiles; clustered borderless selection toolbar; single continuously-scrolling right inspector (Properties then Layers)",
+          "parentDraftId": "3e1bcc32-2bf7-4add-b293-5dbb807f931d",
+          "currentVersion": 1,
+          "authoredBy": "agent (import-design-draft, no generation credits)"
+        },
+        "2aa1e9bb-8ca3-4602-81ee-75a608cc5911": {
+          "title": "Direction B \u2014 Dense Inspector",
+          "visualDirection": "same neutral palette, higher density; icon-only left rail; list-style elements flyout; segmented-control selection toolbar; tabbed right inspector (Design | Layers) with collapsible sections",
+          "parentDraftId": "3e1bcc32-2bf7-4add-b293-5dbb807f931d",
+          "currentVersion": 3,
+          "authoredBy": "agent (import-design-draft, no generation credits)"
+        }
+      },
+      "updatedAt": "2026-12-23T14:52:21.231089Z"
+    }
+  }
+}

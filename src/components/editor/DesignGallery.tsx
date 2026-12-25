@@ -75,21 +75,21 @@ export default function DesignGallery({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-6"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl shadow-violet-900/10"
+        className="flex max-h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-          <h2 className="text-sm font-semibold text-slate-900">Your designs</h2>
+        <div className="flex items-center justify-between border-b border-hairline px-5 py-4">
+          <h2 className="text-sm font-semibold text-ink">Your designs</h2>
           <button
             type="button"
             onClick={onClose}
             title="Close"
             aria-label="Close"
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-subtle hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -97,7 +97,7 @@ export default function DesignGallery({ onClose }: { onClose: () => void }) {
 
         <div className="flex-1 overflow-y-auto px-5 py-5">
           {loading ? (
-            <div className="flex items-center justify-center py-16 text-sm text-slate-400">
+            <div className="flex items-center justify-center py-16 text-sm text-ink-3">
               Loading designs...
             </div>
           ) : (
@@ -105,7 +105,7 @@ export default function DesignGallery({ onClose }: { onClose: () => void }) {
               <button
                 type="button"
                 onClick={handleNewDesign}
-                className="flex aspect-square flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-violet-300 text-violet-400 transition-colors hover:border-violet-400 hover:bg-violet-50 hover:text-violet-600"
+                className="flex aspect-square flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-brand-line text-ink-2 transition-colors hover:border-brand hover:bg-subtle hover:text-ink"
               >
                 <Plus className="h-6 w-6" />
                 <span className="text-xs font-medium">New design</span>
@@ -114,12 +114,12 @@ export default function DesignGallery({ onClose }: { onClose: () => void }) {
               {designs.map((design) => (
                 <div
                   key={design.id}
-                  className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 transition-all hover:border-violet-300 hover:shadow-md"
+                  className="group flex flex-col overflow-hidden rounded-xl border border-hairline transition-all hover:border-brand hover:shadow-md"
                 >
                   <button
                     type="button"
                     onClick={() => handleOpen(design.id)}
-                    className="flex aspect-square w-full items-center justify-center overflow-hidden bg-slate-50"
+                    className="flex aspect-square w-full items-center justify-center overflow-hidden bg-subtle"
                   >
                     {design.thumbnail ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -129,11 +129,11 @@ export default function DesignGallery({ onClose }: { onClose: () => void }) {
                         className="h-full w-full object-contain"
                       />
                     ) : (
-                      <ImagePlus className="h-6 w-6 text-slate-300" />
+                      <ImagePlus className="h-6 w-6 text-ink-4" />
                     )}
                   </button>
 
-                  <div className="flex items-center gap-1 border-t border-slate-200 px-2 py-1.5">
+                  <div className="flex items-center gap-1 border-t border-hairline px-2 py-1.5">
                     {editingId === design.id ? (
                       <input
                         ref={inputRef}
@@ -144,13 +144,13 @@ export default function DesignGallery({ onClose }: { onClose: () => void }) {
                           if (e.key === "Enter") commitRename(design.id);
                           if (e.key === "Escape") setEditingId(null);
                         }}
-                        className="min-w-0 flex-1 rounded-lg border border-slate-300 px-1 py-0.5 text-xs text-slate-700 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                        className="min-w-0 flex-1 rounded-lg border border-hairline px-1 py-0.5 text-xs text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
                       />
                     ) : (
                       <span
                         onClick={() => startEditing(design)}
                         title={design.name}
-                        className="min-w-0 flex-1 cursor-text truncate text-xs text-slate-700"
+                        className="min-w-0 flex-1 cursor-text truncate text-xs text-ink"
                       >
                         {design.name}
                       </span>
@@ -160,7 +160,7 @@ export default function DesignGallery({ onClose }: { onClose: () => void }) {
                       onClick={() => handleDuplicate(design.id)}
                       title="Duplicate"
                       aria-label="Duplicate design"
-                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-violet-50 hover:text-violet-600"
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-subtle hover:text-ink"
                     >
                       <Copy className="h-3.5 w-3.5" />
                     </button>
@@ -169,7 +169,7 @@ export default function DesignGallery({ onClose }: { onClose: () => void }) {
                       onClick={() => handleDelete(design.id, design.name)}
                       title="Delete"
                       aria-label="Delete design"
-                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-red-50 hover:text-red-600"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -179,10 +179,10 @@ export default function DesignGallery({ onClose }: { onClose: () => void }) {
 
               {designs.length === 0 && (
                 <div className="col-span-full flex flex-col items-center justify-center gap-3 py-14 text-center">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-violet-50 text-violet-400">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-tint text-ink-2">
                     <ImagePlus className="h-6 w-6" />
                   </div>
-                  <p className="text-sm text-slate-500">No saved designs yet.</p>
+                  <p className="text-sm text-ink-2">No saved designs yet.</p>
                 </div>
               )}
             </div>

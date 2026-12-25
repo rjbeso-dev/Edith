@@ -39,9 +39,9 @@ const CROP_SHAPE_OPTIONS: { value: ImageClipShape; label: string; icon?: typeof 
 
 const TOGGLE_BUTTON_BASE =
   "flex h-8 w-8 items-center justify-center rounded-lg border transition-colors";
-const TOGGLE_BUTTON_ACTIVE = "border-violet-500 bg-violet-600 text-white";
+const TOGGLE_BUTTON_ACTIVE = "border-brand bg-brand text-white";
 const TOGGLE_BUTTON_INACTIVE =
-  "border-slate-200 text-slate-600 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700";
+  "border-hairline text-ink-2 hover:border-brand hover:bg-subtle hover:text-ink";
 
 function TableControls({ rows, cols }: { rows: number; cols: number }) {
   const addTableRow = useEditorStore((state) => state.addTableRow);
@@ -50,17 +50,17 @@ function TableControls({ rows, cols }: { rows: number; cols: number }) {
   const removeTableColumn = useEditorStore((state) => state.removeTableColumn);
 
   const stepperButtonClass =
-    "flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-200 disabled:hover:bg-transparent disabled:hover:text-slate-600";
+    "flex h-7 w-7 items-center justify-center rounded-lg border border-hairline text-ink-2 transition-colors hover:border-brand hover:bg-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-hairline disabled:hover:bg-transparent disabled:hover:text-ink-2";
 
   return (
-    <div className="flex flex-col gap-4 border-b border-slate-100 pb-4">
+    <div className="flex flex-col gap-4 border-b border-hairline pb-4">
       <div className="flex flex-col gap-2">
-        <label className="text-xs font-medium text-slate-500">Rows</label>
+        <label className="text-xs font-medium text-ink-2">Rows</label>
         <div className="flex items-center gap-2">
           <button type="button" onClick={removeTableRow} disabled={rows <= 1} title="Remove row" className={stepperButtonClass}>
             <Minus className="h-3.5 w-3.5" />
           </button>
-          <span className="w-6 text-center text-sm text-slate-700">{rows}</span>
+          <span className="w-6 text-center text-sm text-ink">{rows}</span>
           <button type="button" onClick={addTableRow} title="Add row" className={stepperButtonClass}>
             <Plus className="h-3.5 w-3.5" />
           </button>
@@ -68,12 +68,12 @@ function TableControls({ rows, cols }: { rows: number; cols: number }) {
       </div>
 
       <div className="flex flex-col gap-2">
-        <label className="text-xs font-medium text-slate-500">Columns</label>
+        <label className="text-xs font-medium text-ink-2">Columns</label>
         <div className="flex items-center gap-2">
           <button type="button" onClick={removeTableColumn} disabled={cols <= 1} title="Remove column" className={stepperButtonClass}>
             <Minus className="h-3.5 w-3.5" />
           </button>
-          <span className="w-6 text-center text-sm text-slate-700">{cols}</span>
+          <span className="w-6 text-center text-sm text-ink">{cols}</span>
           <button type="button" onClick={addTableColumn} title="Add column" className={stepperButtonClass}>
             <Plus className="h-3.5 w-3.5" />
           </button>
@@ -170,7 +170,7 @@ export default function PropertiesPanel() {
       <>
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
-          <label className="text-xs font-medium text-slate-500">Fill</label>
+          <label className="text-xs font-medium text-ink-2">Fill</label>
           {selected.fillType !== undefined && (
             <div className="flex items-center gap-1">
               <button
@@ -227,8 +227,8 @@ export default function PropertiesPanel() {
             </div>
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-500">Angle</span>
-                <span className="text-xs text-slate-400">{selected.gradientAngle ?? 0}°</span>
+                <span className="text-xs text-ink-2">Angle</span>
+                <span className="text-xs text-ink-3">{selected.gradientAngle ?? 0}°</span>
               </div>
               <input
                 type="range"
@@ -237,7 +237,7 @@ export default function PropertiesPanel() {
                 step={1}
                 value={selected.gradientAngle ?? 0}
                 onChange={(e) => updateSelected({ gradientAngle: Number(e.target.value) })}
-                className="w-full accent-violet-600"
+                className="w-full accent-brand"
               />
             </div>
           </div>
@@ -253,8 +253,8 @@ export default function PropertiesPanel() {
 
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
-          <label className="text-xs font-medium text-slate-500">Opacity</label>
-          <span className="text-xs text-slate-400">
+          <label className="text-xs font-medium text-ink-2">Opacity</label>
+          <span className="text-xs text-ink-3">
             {Math.round(selected.opacity * 100)}%
           </span>
         </div>
@@ -265,29 +265,29 @@ export default function PropertiesPanel() {
           step={0.01}
           value={selected.opacity}
           onChange={(e) => updateSelected({ opacity: Number(e.target.value) })}
-          className="w-full accent-violet-600"
+          className="w-full accent-brand"
         />
       </div>
 
       <div className="flex flex-col gap-2">
-        <label className="text-xs font-medium text-slate-500">Outline</label>
+        <label className="text-xs font-medium text-ink-2">Outline</label>
         <ColorPicker variant="bar" label="Outline" value={selected.stroke} onChange={(hex) => updateSelected({ stroke: hex })} />
       </div>
 
       <div className="flex flex-col gap-2">
-        <label className="text-xs font-medium text-slate-500">Outline width</label>
+        <label className="text-xs font-medium text-ink-2">Outline width</label>
         <input
           type="number"
           min={0}
           value={selected.strokeWidth}
           onChange={(e) => updateSelected({ strokeWidth: Number(e.target.value) })}
-          className="w-full rounded-lg border border-slate-200 px-2 py-1 text-sm text-slate-700 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+          className="w-full rounded-lg border border-hairline px-2 py-1 text-sm text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
         />
       </div>
 
-      <div className="flex flex-col gap-3 border-t border-slate-100 pt-4">
+      <div className="flex flex-col gap-3 border-t border-hairline pt-4">
         <div className="flex items-center justify-between">
-          <label className="text-xs font-medium text-slate-500">Shadow</label>
+          <label className="text-xs font-medium text-ink-2">Shadow</label>
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -322,7 +322,7 @@ export default function PropertiesPanel() {
             return (
               <>
                 <div className="flex flex-col gap-2">
-                  <label className="text-xs font-medium text-slate-500">Shadow color</label>
+                  <label className="text-xs font-medium text-ink-2">Shadow color</label>
                   <ColorPicker
                     variant="bar"
                     label="Shadow color"
@@ -333,8 +333,8 @@ export default function PropertiesPanel() {
 
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-slate-500">Blur</span>
-                    <span className="text-xs text-slate-400">{shadow.blur}</span>
+                    <span className="text-xs text-ink-2">Blur</span>
+                    <span className="text-xs text-ink-3">{shadow.blur}</span>
                   </div>
                   <input
                     type="range"
@@ -345,14 +345,14 @@ export default function PropertiesPanel() {
                     onChange={(e) =>
                       updateSelected({ shadow: { ...shadow, blur: Number(e.target.value) } })
                     }
-                    className="w-full accent-violet-600"
+                    className="w-full accent-brand"
                   />
                 </div>
 
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-slate-500">Offset X</span>
-                    <span className="text-xs text-slate-400">{shadow.offsetX}</span>
+                    <span className="text-xs text-ink-2">Offset X</span>
+                    <span className="text-xs text-ink-3">{shadow.offsetX}</span>
                   </div>
                   <input
                     type="range"
@@ -363,14 +363,14 @@ export default function PropertiesPanel() {
                     onChange={(e) =>
                       updateSelected({ shadow: { ...shadow, offsetX: Number(e.target.value) } })
                     }
-                    className="w-full accent-violet-600"
+                    className="w-full accent-brand"
                   />
                 </div>
 
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-slate-500">Offset Y</span>
-                    <span className="text-xs text-slate-400">{shadow.offsetY}</span>
+                    <span className="text-xs text-ink-2">Offset Y</span>
+                    <span className="text-xs text-ink-3">{shadow.offsetY}</span>
                   </div>
                   <input
                     type="range"
@@ -381,7 +381,7 @@ export default function PropertiesPanel() {
                     onChange={(e) =>
                       updateSelected({ shadow: { ...shadow, offsetY: Number(e.target.value) } })
                     }
-                    className="w-full accent-violet-600"
+                    className="w-full accent-brand"
                   />
                 </div>
               </>
@@ -394,23 +394,23 @@ export default function PropertiesPanel() {
       {selected.fontFamily !== undefined && (
         <>
           <div className="flex flex-col gap-2">
-            <label className="text-xs font-medium text-slate-500">Font</label>
+            <label className="text-xs font-medium text-ink-2">Font</label>
             <FontSelect value={selected.fontFamily} onChange={(fontFamily) => updateSelected({ fontFamily })} />
           </div>
 
           <div className="flex flex-col gap-2">
-            <label className="text-xs font-medium text-slate-500">Font size</label>
+            <label className="text-xs font-medium text-ink-2">Font size</label>
             <input
               type="number"
               min={1}
               value={selected.fontSize}
               onChange={(e) => updateSelected({ fontSize: Number(e.target.value) })}
-              className="w-full rounded-lg border border-slate-200 px-2 py-1 text-sm text-slate-700 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+              className="w-full rounded-lg border border-hairline px-2 py-1 text-sm text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
             />
           </div>
 
           <div className="flex flex-col gap-2">
-            <label className="text-xs font-medium text-slate-500">Style</label>
+            <label className="text-xs font-medium text-ink-2">Style</label>
             <div className="flex items-center gap-1">
               <button
                 type="button"
@@ -438,7 +438,7 @@ export default function PropertiesPanel() {
           </div>
 
           <div className="flex flex-col gap-2">
-            <label className="text-xs font-medium text-slate-500">Align</label>
+            <label className="text-xs font-medium text-ink-2">Align</label>
             <div className="flex items-center gap-1">
               {ALIGN_OPTIONS.map(({ value, icon: Icon }) => (
                 <button
@@ -459,10 +459,10 @@ export default function PropertiesPanel() {
 
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-slate-500">
+              <label className="text-xs font-medium text-ink-2">
                 Letter spacing
               </label>
-              <span className="text-xs text-slate-400">{selected.charSpacing ?? 0}</span>
+              <span className="text-xs text-ink-3">{selected.charSpacing ?? 0}</span>
             </div>
             <input
               type="range"
@@ -471,14 +471,14 @@ export default function PropertiesPanel() {
               step={10}
               value={selected.charSpacing ?? 0}
               onChange={(e) => updateSelected({ charSpacing: Number(e.target.value) })}
-              className="w-full accent-violet-600"
+              className="w-full accent-brand"
             />
           </div>
 
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-slate-500">Line height</label>
-              <span className="text-xs text-slate-400">
+              <label className="text-xs font-medium text-ink-2">Line height</label>
+              <span className="text-xs text-ink-3">
                 {(selected.lineHeight ?? 1.16).toFixed(2)}
               </span>
             </div>
@@ -489,7 +489,7 @@ export default function PropertiesPanel() {
               step={0.05}
               value={selected.lineHeight ?? 1.16}
               onChange={(e) => updateSelected({ lineHeight: Number(e.target.value) })}
-              className="w-full accent-violet-600"
+              className="w-full accent-brand"
             />
           </div>
         </>
@@ -497,17 +497,17 @@ export default function PropertiesPanel() {
 
       {isImage && (
         <>
-          <div className="flex flex-col gap-2 border-t border-slate-100 pt-4">
-            <label className="text-xs font-medium text-slate-500">Background</label>
+          <div className="flex flex-col gap-2 border-t border-hairline pt-4">
+            <label className="text-xs font-medium text-ink-2">Background</label>
             <button
               type="button"
               onClick={handleRemoveBackground}
               disabled={isRemovingBackground}
-              className="flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-slate-200 disabled:hover:bg-transparent disabled:hover:text-slate-700"
+              className="flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-hairline text-sm font-medium text-ink transition-colors hover:border-brand hover:bg-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-hairline disabled:hover:bg-transparent disabled:hover:text-ink"
             >
               {isRemovingBackground ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin text-violet-500" />
+                  <Loader2 className="h-4 w-4 animate-spin text-brand" />
                   Removing background...
                 </>
               ) : (
@@ -523,12 +523,12 @@ export default function PropertiesPanel() {
           </div>
 
           <div className="flex flex-col gap-4">
-            <label className="text-xs font-medium text-slate-500">Adjust</label>
+            <label className="text-xs font-medium text-ink-2">Adjust</label>
             {ADJUSTMENT_FIELDS.map(({ key, label, min, max }) => (
               <div key={key} className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-slate-500">{label}</span>
-                  <span className="text-xs text-slate-400">{adjustments[key].toFixed(2)}</span>
+                  <span className="text-xs text-ink-2">{label}</span>
+                  <span className="text-xs text-ink-3">{adjustments[key].toFixed(2)}</span>
                 </div>
                 <input
                   type="range"
@@ -537,22 +537,22 @@ export default function PropertiesPanel() {
                   step={0.01}
                   value={adjustments[key]}
                   onChange={(e) => handleAdjustmentChange(key, Number(e.target.value))}
-                  className="w-full accent-violet-600"
+                  className="w-full accent-brand"
                 />
               </div>
             ))}
           </div>
 
           <div className="flex flex-col gap-2">
-            <label className="text-xs font-medium text-slate-500">Crop</label>
+            <label className="text-xs font-medium text-ink-2">Crop</label>
             {isCropping ? (
               <>
-                <p className="text-xs text-slate-400">Drag the handles, then apply or cancel.</p>
+                <p className="text-xs text-ink-3">Drag the handles, then apply or cancel.</p>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={cancelImageCrop}
-                    className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50"
+                    className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-hairline text-sm font-medium text-ink-2 transition-colors hover:bg-subtle"
                   >
                     <X className="h-4 w-4" />
                     Cancel
@@ -560,7 +560,7 @@ export default function PropertiesPanel() {
                   <button
                     type="button"
                     onClick={applyImageCrop}
-                    className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-500 text-sm font-medium text-white shadow-md shadow-violet-500/25 transition-opacity hover:opacity-90"
+                    className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand text-sm font-medium text-white transition-opacity hover:opacity-90"
                   >
                     <Check className="h-4 w-4" />
                     Apply crop
@@ -571,7 +571,7 @@ export default function PropertiesPanel() {
               <button
                 type="button"
                 onClick={beginImageCrop}
-                className="flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700"
+                className="flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-hairline text-sm font-medium text-ink transition-colors hover:border-brand hover:bg-subtle hover:text-ink"
               >
                 <Crop className="h-4 w-4" />
                 Crop image
@@ -580,7 +580,7 @@ export default function PropertiesPanel() {
           </div>
 
           <div className="flex flex-col gap-2">
-            <label className="text-xs font-medium text-slate-500">Crop to shape</label>
+            <label className="text-xs font-medium text-ink-2">Crop to shape</label>
             <div className="flex items-center gap-1">
               {CROP_SHAPE_OPTIONS.map(({ value, label, icon: Icon }) => (
                 <button

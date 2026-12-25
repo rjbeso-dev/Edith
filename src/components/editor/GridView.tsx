@@ -71,19 +71,19 @@ export default function GridView({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-6" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-6" onClick={onClose}>
       <div
-        className="flex max-h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl shadow-violet-900/10"
+        className="flex max-h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-          <h2 className="text-sm font-semibold text-slate-900">All pages · {pages.length}</h2>
+        <div className="flex items-center justify-between border-b border-hairline px-5 py-4">
+          <h2 className="text-sm font-semibold text-ink">All pages · {pages.length}</h2>
           <button
             type="button"
             onClick={onClose}
             title="Close"
             aria-label="Close"
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-subtle hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -115,15 +115,15 @@ export default function GridView({ onClose }: { onClose: () => void }) {
                     setDropIndex(null);
                   }}
                   className={`group flex flex-col overflow-hidden rounded-xl border-2 transition-all ${
-                    isActive ? "border-violet-500" : "border-slate-200 hover:border-violet-300 hover:shadow-md"
-                  } ${isDropTarget ? "border-l-4 border-l-violet-500" : ""}`}
+                    isActive ? "border-brand" : "border-hairline hover:border-brand hover:shadow-md"
+                  } ${isDropTarget ? "border-l-4 border-l-brand" : ""}`}
                 >
                   <button
                     type="button"
                     onClick={() => handleSelect(index)}
                     title={`Page ${index + 1}`}
                     aria-label={`Switch to page ${index + 1}`}
-                    className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-slate-50"
+                    className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-subtle"
                   >
                     {thumb ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -133,24 +133,24 @@ export default function GridView({ onClose }: { onClose: () => void }) {
                         className={`h-full w-full object-contain ${page.hidden ? "opacity-40" : ""}`}
                       />
                     ) : (
-                      <span className="text-xs text-slate-300">{loading ? "..." : index + 1}</span>
+                      <span className="text-xs text-ink-4">{loading ? "..." : index + 1}</span>
                     )}
                     {page.locked && (
-                      <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-slate-900/70 text-white">
+                      <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-ink/70 text-white">
                         <Lock className="h-3 w-3" />
                       </span>
                     )}
                   </button>
 
-                  <div className="flex items-center gap-0.5 border-t border-slate-200 px-1.5 py-1">
-                    <span className="flex-1 text-xs font-medium text-slate-500">{index + 1}</span>
+                  <div className="flex items-center gap-0.5 border-t border-hairline px-1.5 py-1">
+                    <span className="flex-1 text-xs font-medium text-ink-2">{index + 1}</span>
                     <button
                       type="button"
                       onClick={() => togglePageHidden(index)}
                       title={page.hidden ? "Show page" : "Hide page"}
                       aria-label={page.hidden ? "Show page" : "Hide page"}
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-violet-50 hover:text-violet-600 ${
-                        page.hidden ? "text-violet-600" : "text-slate-400"
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-subtle hover:text-ink ${
+                        page.hidden ? "text-brand" : "text-ink-3"
                       }`}
                     >
                       {page.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
@@ -160,8 +160,8 @@ export default function GridView({ onClose }: { onClose: () => void }) {
                       onClick={() => togglePageLocked(index)}
                       title={page.locked ? "Unlock page" : "Lock page"}
                       aria-label={page.locked ? "Unlock page" : "Lock page"}
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-violet-50 hover:text-violet-600 ${
-                        page.locked ? "text-violet-600" : "text-slate-400"
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-subtle hover:text-ink ${
+                        page.locked ? "text-brand" : "text-ink-3"
                       }`}
                     >
                       {page.locked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}
@@ -171,7 +171,7 @@ export default function GridView({ onClose }: { onClose: () => void }) {
                       onClick={() => duplicatePage(index)}
                       title="Duplicate page"
                       aria-label="Duplicate page"
-                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-violet-50 hover:text-violet-600"
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-subtle hover:text-ink"
                     >
                       <Copy className="h-3.5 w-3.5" />
                     </button>
@@ -181,7 +181,7 @@ export default function GridView({ onClose }: { onClose: () => void }) {
                       disabled={pages.length === 1 || page.locked}
                       title="Delete page"
                       aria-label="Delete page"
-                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:pointer-events-none disabled:opacity-30"
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-red-50 hover:text-red-600 disabled:pointer-events-none disabled:opacity-30"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -195,7 +195,7 @@ export default function GridView({ onClose }: { onClose: () => void }) {
               onClick={addPage}
               title="Add page"
               aria-label="Add page"
-              className="flex aspect-square flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-violet-300 text-violet-400 transition-colors hover:border-violet-400 hover:bg-violet-50 hover:text-violet-600"
+              className="flex aspect-square flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-brand-line text-ink-2 transition-colors hover:border-brand hover:bg-subtle hover:text-ink"
             >
               <Plus className="h-6 w-6" />
               <span className="text-xs font-medium">Add page</span>

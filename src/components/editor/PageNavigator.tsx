@@ -8,8 +8,8 @@ import type { PageTransitionType } from "@/lib/storage/designsRepo";
 import GridView from "@/components/editor/GridView";
 import ZoomControls from "@/components/editor/ZoomControls";
 
-const THUMB_HEIGHT = 28;
-const THUMB_MAX_WIDTH = 42;
+const THUMB_HEIGHT = 34;
+const THUMB_MAX_WIDTH = 52;
 
 const TRANSITION_OPTIONS: { value: PageTransitionType; label: string }[] = [
   { value: "none", label: "None" },
@@ -66,8 +66,8 @@ function TransitionPicker({ index, transition }: { index: number; transition: Pa
         }}
         title={`Transition: ${currentLabel}`}
         aria-label="Page transition"
-        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-violet-50 hover:text-violet-600 ${
-          isActive ? "text-violet-600" : "text-slate-400"
+        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-subtle hover:text-ink ${
+          isActive ? "text-brand" : "text-ink-3"
         }`}
       >
         <Wand2 className="h-2.5 w-2.5" />
@@ -77,9 +77,9 @@ function TransitionPicker({ index, transition }: { index: number; transition: Pa
           <div
             ref={popoverRef}
             style={{ position: "fixed", left: coords.left, bottom: coords.bottom }}
-            className="z-50 w-40 rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
+            className="z-50 w-40 rounded-xl border border-hairline bg-white p-1 shadow-lg"
           >
-            <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+            <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-ink-3">
               Transition
             </div>
             {TRANSITION_OPTIONS.map((option) => (
@@ -93,8 +93,8 @@ function TransitionPicker({ index, transition }: { index: number; transition: Pa
                 }}
                 className={`flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors ${
                   transition === option.value
-                    ? "bg-violet-50 text-violet-700"
-                    : "text-slate-700 hover:bg-violet-50 hover:text-violet-700"
+                    ? "bg-brand-tint text-brand"
+                    : "text-ink hover:bg-subtle hover:text-ink"
                 }`}
               >
                 {option.label}
@@ -136,7 +136,7 @@ export default function PageNavigator({
   }
 
   return (
-    <div className="flex h-14 shrink-0 items-stretch border-t border-slate-200 bg-white">
+    <div className="flex h-14 shrink-0 items-center border-t border-hairline bg-surface px-2">
       {showThumbnails && (
       <div className="flex flex-1 items-center gap-1.5 overflow-x-auto overflow-y-hidden px-3 py-1">
         {pages.map((page, index) => {
@@ -165,23 +165,23 @@ export default function PageNavigator({
                 setDragIndex(null);
                 setDropIndex(null);
               }}
-              className={`group flex shrink-0 flex-col items-center gap-0.5 rounded-lg border-2 p-0.5 transition-colors ${
-                isActive ? "border-violet-500 bg-violet-50" : "border-transparent hover:bg-slate-50"
-              } ${isDropTarget ? "border-l-2 border-l-violet-500" : ""}`}
+              className={`group flex shrink-0 flex-col items-center gap-0.5 rounded-lg border p-1 transition-colors ${
+                isActive ? "border-brand-line bg-brand-tint" : "border-transparent hover:bg-subtle"
+              } ${isDropTarget ? "border-l-2 border-l-brand" : ""}`}
             >
               <button
                 type="button"
                 onClick={() => switchToPage(index)}
                 title={`Page ${index + 1}`}
                 aria-label={`Switch to page ${index + 1}`}
-                className={`relative flex items-center justify-center rounded-md border border-slate-200 bg-white shadow-sm ${
+                className={`relative flex items-center justify-center rounded-md border border-hairline bg-white shadow-sm ${
                   page.hidden ? "opacity-40" : ""
                 }`}
                 style={{ width: thumbWidth, height: THUMB_HEIGHT }}
               >
-                <span className="text-[9px] font-medium text-slate-400">{index + 1}</span>
+                <span className="text-[9px] font-medium text-ink-3">{index + 1}</span>
                 {page.locked && (
-                  <span className="absolute -right-1 -top-1 flex h-3 w-3 items-center justify-center rounded-full bg-slate-700 text-white">
+                  <span className="absolute -right-1 -top-1 flex h-3 w-3 items-center justify-center rounded-full bg-ink-2 text-white">
                     <Lock className="h-1.5 w-1.5" />
                   </span>
                 )}
@@ -201,8 +201,8 @@ export default function PageNavigator({
                   }}
                   title={page.hidden ? "Show page" : "Hide page"}
                   aria-label={page.hidden ? "Show page" : "Hide page"}
-                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-violet-50 hover:text-violet-600 ${
-                    page.hidden ? "text-violet-600" : "text-slate-400"
+                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-subtle hover:text-ink ${
+                    page.hidden ? "text-brand" : "text-ink-3"
                   }`}
                 >
                   {page.hidden ? <EyeOff className="h-2.5 w-2.5" /> : <Eye className="h-2.5 w-2.5" />}
@@ -215,8 +215,8 @@ export default function PageNavigator({
                   }}
                   title={page.locked ? "Unlock page" : "Lock page"}
                   aria-label={page.locked ? "Unlock page" : "Lock page"}
-                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-violet-50 hover:text-violet-600 ${
-                    page.locked ? "text-violet-600" : "text-slate-400"
+                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-subtle hover:text-ink ${
+                    page.locked ? "text-brand" : "text-ink-3"
                   }`}
                 >
                   {page.locked ? <Lock className="h-2.5 w-2.5" /> : <Unlock className="h-2.5 w-2.5" />}
@@ -229,7 +229,7 @@ export default function PageNavigator({
                   }}
                   title="Duplicate page"
                   aria-label="Duplicate page"
-                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-violet-50 hover:text-violet-600"
+                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-subtle hover:text-ink"
                 >
                   <Copy className="h-2.5 w-2.5" />
                 </button>
@@ -242,7 +242,7 @@ export default function PageNavigator({
                   disabled={pages.length === 1 || page.locked}
                   title="Delete page"
                   aria-label="Delete page"
-                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:pointer-events-none disabled:opacity-30"
+                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-red-50 hover:text-red-600 disabled:pointer-events-none disabled:opacity-30"
                 >
                   <Trash2 className="h-2.5 w-2.5" />
                 </button>
@@ -256,7 +256,7 @@ export default function PageNavigator({
           onClick={addPage}
           title="Add page"
           aria-label="Add page"
-          className="flex h-9 w-7 shrink-0 items-center justify-center rounded-lg border border-dashed border-violet-300 text-violet-400 transition-colors hover:border-violet-400 hover:bg-violet-50 hover:text-violet-600"
+          className="flex h-10 w-8 shrink-0 items-center justify-center rounded-lg border border-dashed border-hairline text-ink-2 transition-colors hover:border-ink-4 hover:bg-subtle hover:text-ink"
         >
           <Plus className="h-3.5 w-3.5" />
         </button>
@@ -270,7 +270,7 @@ export default function PageNavigator({
         onClick={onToggleThumbnails}
         title={showThumbnails ? "Hide page thumbnails" : "Show page thumbnails"}
         aria-label={showThumbnails ? "Hide page thumbnails" : "Show page thumbnails"}
-        className="flex shrink-0 items-center gap-1.5 border-l border-slate-200 px-3 text-sm font-medium text-slate-500 transition-colors hover:bg-violet-50 hover:text-violet-600"
+        className="btn-icon ml-1 shrink-0"
       >
         {showThumbnails ? <PanelBottomClose className="h-4 w-4" /> : <PanelBottomOpen className="h-4 w-4" />}
       </button>
@@ -280,7 +280,7 @@ export default function PageNavigator({
         onClick={() => setGridViewOpen(true)}
         title="Grid view"
         aria-label="Grid view"
-        className="flex shrink-0 items-center gap-1.5 border-l border-slate-200 px-3 text-sm font-medium text-slate-500 transition-colors hover:bg-violet-50 hover:text-violet-600"
+        className="btn-icon ml-1 shrink-0"
       >
         <Grid2x2 className="h-4 w-4" />
       </button>

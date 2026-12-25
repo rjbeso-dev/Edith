@@ -13,13 +13,13 @@ export default function ZoomControls() {
   const percent = Math.round(zoom * 100);
 
   return (
-    <div className="flex shrink-0 items-center gap-1.5 border-l border-slate-200 px-3">
+    <div className="mr-2 flex shrink-0 items-center gap-0.5 rounded-lg bg-sunken p-0.5">
       <button
         type="button"
         onClick={zoomOut}
         title="Zoom out"
         aria-label="Zoom out"
-        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-violet-50 hover:text-violet-600"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-2 transition-colors hover:bg-surface hover:text-ink active:bg-pressed"
       >
         <Minus className="h-3.5 w-3.5" />
       </button>
@@ -31,24 +31,24 @@ export default function ZoomControls() {
         onChange={(e) => setZoom(Number(e.target.value) / 100)}
         title={`Zoom: ${percent}%`}
         aria-label="Zoom level"
-        className="h-1 w-24 shrink-0 cursor-pointer accent-violet-600"
+        className="mx-1 h-1 w-20 shrink-0 cursor-pointer accent-brand"
       />
       <button
         type="button"
         onClick={zoomIn}
         title="Zoom in"
         aria-label="Zoom in"
-        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-violet-50 hover:text-violet-600"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-2 transition-colors hover:bg-surface hover:text-ink active:bg-pressed"
       >
         <Plus className="h-3.5 w-3.5" />
       </button>
-      <span className="w-9 shrink-0 text-right text-xs tabular-nums text-slate-500">{percent}%</span>
+      <span className="w-10 shrink-0 text-center text-xs font-medium tabular-nums text-ink-2">{percent}%</span>
       <button
         type="button"
         onClick={zoomToFit}
         title="Zoom to fit"
         aria-label="Zoom to fit"
-        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-violet-50 hover:text-violet-600"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-2 transition-colors hover:bg-surface hover:text-ink active:bg-pressed"
       >
         <Maximize className="h-3.5 w-3.5" />
       </button>

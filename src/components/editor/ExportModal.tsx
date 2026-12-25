@@ -83,21 +83,21 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-6"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl shadow-violet-900/10"
+        className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-          <h2 className="text-sm font-semibold text-slate-900">Export design</h2>
+        <div className="flex items-center justify-between border-b border-hairline px-5 py-4">
+          <h2 className="text-sm font-semibold text-ink">Export design</h2>
           <button
             type="button"
             onClick={onClose}
             title="Close"
             aria-label="Close"
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-subtle hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -109,8 +109,8 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
               key={option.value}
               className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm transition-colors ${
                 format === option.value
-                  ? "border-violet-400 bg-violet-50 text-violet-700"
-                  : "border-slate-200 text-slate-700 hover:border-slate-300"
+                  ? "border-brand bg-brand-tint text-brand"
+                  : "border-hairline text-ink hover:border-hairline"
               }`}
             >
               <input
@@ -119,14 +119,14 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
                 value={option.value}
                 checked={format === option.value}
                 onChange={() => setFormat(option.value)}
-                className="accent-violet-600"
+                className="accent-brand"
               />
               {option.label}
             </label>
           ))}
 
           {format === "video" && (
-            <p className="px-1 text-xs text-slate-400">
+            <p className="px-1 text-xs text-ink-3">
               Plays through every page in order using each page&apos;s transition (set from the
               page bar). Records a real .mp4 in browsers that support it, otherwise a .webm.
             </p>
@@ -134,9 +134,9 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
 
           {exporting && format === "video" && (
             <div className="px-1">
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-subtle">
                 <div
-                  className="h-full rounded-full bg-violet-500 transition-all"
+                  className="h-full rounded-full bg-brand-tint0 transition-all"
                   style={{ width: `${Math.round(videoProgress * 100)}%` }}
                 />
               </div>
@@ -146,11 +146,11 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
           {error && <p className="text-xs text-red-600">{error}</p>}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-4">
+        <div className="flex items-center justify-end gap-2 border-t border-hairline px-5 py-4">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50"
+            className="rounded-xl border border-hairline px-3 py-1.5 text-sm font-medium text-ink-2 transition-colors hover:bg-subtle"
           >
             Cancel
           </button>
@@ -158,7 +158,7 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
             type="button"
             onClick={handleExport}
             disabled={exporting}
-            className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-500 px-3 py-1.5 text-sm font-medium text-white shadow-md shadow-violet-500/25 transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-xl bg-brand px-3 py-1.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {exporting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             {exporting ? "Exporting..." : "Export"}

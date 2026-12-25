@@ -64,18 +64,42 @@ export function useEditorKeyboardShortcuts() {
       }
 
       if (meta && key === 'c') {
+        if (e.altKey) return
         store.copySelected()
         return
       }
 
       if (meta && key === 'v') {
+        if (e.altKey) return
         store.pasteClipboard()
         return
       }
 
       if (meta && key === 'd') {
+        if (e.shiftKey) return
         e.preventDefault()
         store.duplicateSelected()
+        return
+      }
+
+      // Canva's style shortcuts: copy on cmd+alt+c, paste on cmd+alt+v,
+      // draw mode on cmd+shift+d. The clipboard and duplicate handlers
+      // above bail out on those modifiers so the keystroke reaches here.
+      if (meta && e.altKey && key === 'c') {
+        e.preventDefault()
+        store.copyStyle()
+        return
+      }
+
+      if (meta && e.altKey && key === 'v') {
+        e.preventDefault()
+        store.pasteStyle()
+        return
+      }
+
+      if (meta && e.shiftKey && key === 'd') {
+        e.preventDefault()
+        store.setDrawingMode(!store.isDrawingMode)
         return
       }
 

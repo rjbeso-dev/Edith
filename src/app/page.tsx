@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Canvas from "@/components/editor/Canvas";
 import ContinuousCanvas from "@/components/editor/ContinuousCanvas";
-import LayersPanel from "@/components/editor/LayersPanel";
 import LeftSidebar from "@/components/editor/LeftSidebar";
 import PageNavigator from "@/components/editor/PageNavigator";
 import RightSidebar from "@/components/editor/RightSidebar";
@@ -35,7 +34,7 @@ export default function EditorPage() {
   };
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden text-slate-900">
+    <div className="flex h-screen w-screen flex-col overflow-hidden text-ink">
       <TopBar />
       <div className="flex flex-1 overflow-hidden">
         <LeftSidebar />
@@ -48,9 +47,8 @@ export default function EditorPage() {
           </div>
           <PageNavigator showThumbnails={showThumbnails} onToggleThumbnails={handleToggleThumbnails} />
         </main>
-        <aside className="flex w-72 shrink-0 flex-col overflow-hidden border-l border-slate-200 bg-white shadow-sm">
+        <aside className="flex w-72 shrink-0 flex-col overflow-hidden border-l border-hairline bg-surface">
           <RightSidebar />
-          <LayersPanel />
         </aside>
       </div>
     </div>
